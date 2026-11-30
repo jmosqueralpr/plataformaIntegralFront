@@ -6,6 +6,7 @@ import Sidebar from './components/sidebar';
 import { AuthProvider } from './context/authContext'; //El contexto para usuarios.
 import RouteChangeListener from './components/routeChangeListener';
 import ScrollToTop from './components/scrollToTop';
+import ProtectedRoute from './components/ProtectedRoute';
 import 'react-toastify/dist/ReactToastify.css';
 import { ToastContainer } from 'react-toastify';
 
@@ -50,40 +51,40 @@ const AppLayout = () => {
         <main className={showChrome ? 'app-main with-sidebar' : 'login-main-container'} style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
           <Routes>
             <Route path="/" element={<Login />} />
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/asistenteTelegram" element={<AsistenteTelegram />} />
-            <Route path="/telegramMessages" element={<TelegramMessages />} />
-            <Route path="/configuration" element={<Configuration />} />
-            <Route path="/userManagement" element={<UserManagement />} />
+            <Route path="/dashboard" element={<ProtectedRoute pageKey="dashboard" element={<Dashboard />} />} />
+            <Route path="/asistenteTelegram" element={<ProtectedRoute pageKey="asistenteTelegram" element={<AsistenteTelegram />} />} />
+            <Route path="/telegramMessages" element={<ProtectedRoute pageKey="telegramMessages" element={<TelegramMessages />} />} />
+            <Route path="/configuration" element={<ProtectedRoute element={<Configuration />} />} />
+            <Route path="/userManagement" element={<ProtectedRoute element={<UserManagement />} />} />
 
-            <Route path="/gestorDeContraseñas" element={<GestorDeContraseñas />} />
+            <Route path="/gestorDeContraseñas" element={<ProtectedRoute element={<GestorDeContraseñas />} />} />
 
-            <Route path="/taskManager" element={<TaskManager />} />
-            <Route path="/expirationTracker" element={<ExpirationTracker />} />
-            <Route path="/searchSolutions" element={<SearchSolutions />} />
-            <Route path="/searchSolutionsNew" element={<SearchSolutionsNew />} />
+            <Route path="/taskManager" element={<ProtectedRoute pageKey="taskManager" element={<TaskManager />} />} />
+            <Route path="/expirationTracker" element={<ProtectedRoute pageKey="expirationTracker" element={<ExpirationTracker />} />} />
+            <Route path="/searchSolutions" element={<ProtectedRoute pageKey="searchSolutions" element={<SearchSolutions />} />} />
+            <Route path="/searchSolutionsNew" element={<ProtectedRoute pageKey="searchSolutions" element={<SearchSolutionsNew />} />} />
             {/* Herramientas AIS */}
-            <Route path="/herramientasAIS" element={<HerramientasAIS />} />
-            <Route path="/verificadorMGE8" element={<VerificadorMGE8 />} />
+            <Route path="/herramientasAIS" element={<ProtectedRoute element={<HerramientasAIS />} />} />
+            <Route path="/verificadorMGE8" element={<ProtectedRoute pageKey="verificadorMGE8" element={<VerificadorMGE8 />} />} />
             <Route
               path="/aisLive"
               element={(
                 <Suspense fallback={<div role="status">Cargando monitor AIS…</div>}>
-                  <AisLive />
+                  <ProtectedRoute pageKey="aisLive" element={<AisLive />} />
                 </Suspense>
               )}
             />
-            <Route path="/gpsConverter" element={<GPSConverter />} />
+            <Route path="/gpsConverter" element={<ProtectedRoute pageKey="gpsConverter" element={<GPSConverter />} />} />
             {/* Accesos y Enlaces */}
-            <Route path="/dashEnlaces" element={<DashEnlaces />} />
-            <Route path="/Gestionar" element={<Gestionar />} />
-            <Route path="/earsTicketera" element={<EarsTicketera />} />
-            <Route path="/comprasDYB" element={<ComprasDyb />} />
-            <Route path="/comprasEmepa" element={<ComprasEmepa />} />
-            <Route path="/DropboxBackup" element={<DropboxBackup />} />
+            <Route path="/dashEnlaces" element={<ProtectedRoute pageKey="dashEnlaces" element={<DashEnlaces />} />} />
+            <Route path="/Gestionar" element={<ProtectedRoute pageKey="gestionar" element={<Gestionar />} />} />
+            <Route path="/earsTicketera" element={<ProtectedRoute pageKey="earsTicketera" element={<EarsTicketera />} />} />
+            <Route path="/comprasDYB" element={<ProtectedRoute pageKey="comprasDYB" element={<ComprasDyb />} />} />
+            <Route path="/comprasEmepa" element={<ProtectedRoute pageKey="comprasEmepa" element={<ComprasEmepa />} />} />
+            <Route path="/DropboxBackup" element={<ProtectedRoute pageKey="dropboxBackup" element={<DropboxBackup />} />} />
 
-            <Route path="/DashboardBaseAIS" element={<DashboardBaseAIS />} />
-            <Route path="/BaseAIS/:baseId" element={<BaseAIS />} />
+            <Route path="/DashboardBaseAIS" element={<ProtectedRoute pageKey="dashboardBaseAIS" element={<DashboardBaseAIS />} />} />
+            <Route path="/BaseAIS/:baseId" element={<ProtectedRoute pageKey="dashboardBaseAIS" element={<BaseAIS />} />} />
           </Routes>
           <RouteChangeListener />
         </main>

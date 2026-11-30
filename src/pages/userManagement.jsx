@@ -51,15 +51,52 @@ const isAdminRole = (role) => {
   return normalized === 'admin' || normalized === 'superAdmin';
 };
 
+const isSuperAdminRole = (role) => {
+  const normalized = normalizeRole(role);
+  return normalized === 'superAdmin';
+};
+
+// Todas las páginas controlables del sistema
+const PAGE_ACCESS_LIST = [
+  { key: 'dashboard', label: 'Dashboard', route: '/dashboard' },
+  { key: 'taskManager', label: 'Task Manager', route: '/taskManager' },
+  { key: 'expirationTracker', label: 'Vencimientos', route: '/expirationTracker' },
+  { key: 'searchSolutions', label: 'Soluciones', route: '/searchSolutions' },
+  { key: 'aisLive', label: 'AIS Live', route: '/aisLive' },
+  { key: 'verificadorMGE8', label: 'Verificador MGE8', route: '/verificadorMGE8' },
+  { key: 'gpsConverter', label: 'Conversor GPS', route: '/gpsConverter' },
+  { key: 'dashboardBaseAIS', label: 'Base AIS', route: '/DashboardBaseAIS' },
+  { key: 'dashEnlaces', label: 'Enlaces', route: '/dashEnlaces' },
+  { key: 'gestionar', label: 'Gestionar', route: '/Gestionar' },
+  { key: 'comprasDYB', label: 'Compras DYB', route: '/comprasDYB' },
+  { key: 'comprasEmepa', label: 'Compras Emepa', route: '/comprasEmepa' },
+  { key: 'dropboxBackup', label: 'Dropbox Backup', route: '/DropboxBackup' },
+  { key: 'gestorDeContraseñas', label: 'Gestor Contraseñas', route: '/gestorDeContraseñas' },
+  { key: 'telegramMessages', label: 'Telegram Mensajes', route: '/telegramMessages' },
+  { key: 'asistenteTelegram', label: 'Asistente Telegram', route: '/asistenteTelegram' },
+];
+
 const UserManagement = () => {
   const navigate = useNavigate();
   const [currentUser, setCurrentUser] = useState(null);
   const [users, setUsers] = useState([]);
+  const [searchTerm, setSearchTerm] = useState('');
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeletingId, setIsDeletingId] = useState(null);
+  const [togglingId, setTogglingId] = useState(null);
+  const [pageToggling, setPageToggling] = useState({});
+
+  const filteredUsers = users.filter((user) => {
+    const term = searchTerm.toLowerCase();
+    return (
+      user.username?.toLowerCase().includes(term) ||
+      user.email?.toLowerCase().includes(term) ||
+      user.phone?.toLowerCase().includes(term)
+    );
+  });
 
   const fetchCurrentUser = async () => {
     const response = await fetch(`${config.baseURL}/api/profile`, {
@@ -214,6 +251,118 @@ const UserManagement = () => {
     }
   };
 
+  const handleToggleAccess = async (user) => {
+    const currentRole = normalizeRole(currentUser?.role);
+    const targetRole = normalizeRole(user.role);
+
+    if (targetRole === 'superAdmin') {
+      toast.error('No se puede deshabilitar al super administrador.');
+      return;
+    }
+
+    if (currentRole === 'admin' && targetRole === 'admin') {
+      toast.error('No puedes deshabilitar a otro administrador.');
+      return;
+    }
+
+    if (currentUser?.id === user.id) {
+      toast.error('No puedes deshabilitar tu propia cuenta.');
+      return;
+    }
+
+    setTogglingId(user.id);
+
+    try {
+      const response = await fetch(`${config.baseURL}/api/admin/users/${user.id}/access`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive: !user.isActive }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.message || 'No se pudo cambiar el acceso.');
+      }
+
+      toast.success(`Usuario ${data.user.isActive ? 'habilitado' : 'deshabilitado'} correctamente.`);
+      await loadUsers();
+    } catch (error) {
+      toast.error(error.message || 'No se pudo cambiar el acceso del usuario.');
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const handleTogglePageAccess = async (user, pageKey) => {
+    const currentRole = normalizeRole(currentUser?.role);
+    const targetRole = normalizeRole(user.role);
+
+    if (targetRole === 'superAdmin') {
+      toast.error('No se puede modificar el acceso del super administrador.');
+      return;
+    }
+
+    if (currentRole === 'admin' && targetRole === 'admin') {
+      toast.error('No puedes modificar a otro administrador.');
+      return;
+    }
+
+    if (currentUser?.id === user.id) {
+      toast.error('No puedes modificar tu propio acceso de página.');
+      return;
+    }
+
+    const getAccess = (pageAccess, key) => {
+      if (!pageAccess) return true;
+      if (typeof pageAccess.get === 'function') {
+        return pageAccess.get(key)?.access ?? true;
+      }
+      return pageAccess[key]?.access ?? true;
+    };
+
+    const currentPageAccess = getAccess(user.pageAccess, pageKey);
+    const newAccess = !currentPageAccess;
+    console.log('[Frontend] Toggle page access:', { userId: user.id, pageKey, currentPageAccess, newAccess });
+    setPageToggling((prev) => ({ ...prev, [`${user.id}:${pageKey}`]: true }));
+
+    try {
+      const response = await fetch(`${config.baseURL}/api/admin/users/${user.id}/page-access/${pageKey}`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ access: newAccess }),
+      });
+
+      const data = await response.json();
+      console.log('[Frontend] Response:', data);
+      if (!response.ok) {
+        throw new Error(data.message || 'No se pudo cambiar el acceso de la página.');
+      }
+
+      toast.success(`Acceso a ${pageKey} ${newAccess ? 'habilitado' : 'deshabilitado'} correctamente.`);
+      await loadUsers();
+    } catch (error) {
+      toast.error(error.message || 'No se pudo cambiar el acceso de la página.');
+    } finally {
+      setPageToggling((prev) => {
+        const { [`${user.id}:${pageKey}`]: _, ...rest } = prev;
+        return rest;
+      });
+    }
+  };
+
+  const getPageAccess = (user, pageKey) => {
+    if (!user.pageAccess) return true;
+    let entry;
+    if (typeof user.pageAccess.get === 'function') {
+      entry = user.pageAccess.get(pageKey);
+    } else {
+      entry = user.pageAccess[pageKey];
+    }
+    return entry ? entry.access : true;
+  };
+
   if (isLoading) {
     return (
       <div className="configuration-container">
@@ -323,34 +472,114 @@ const UserManagement = () => {
             </div>
           </div>
 
+          <div className="user-search" style={{ marginBottom: 'var(--space-4)' }}>
+            <input
+              type="text"
+              placeholder="Buscar por usuario, email o teléfono..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              style={{
+                width: '100%',
+                maxWidth: '400px',
+                padding: 'var(--space-2) var(--space-3)',
+                background: 'var(--color-bg-tertiary)',
+                border: '1px solid var(--color-border-default)',
+                borderRadius: 'var(--radius-lg)',
+                color: 'var(--color-text-primary)',
+                fontSize: 'var(--text-md)',
+              }}
+            />
+          </div>
+
           <div className="user-list">
-            {users.length === 0 ? (
+            {filteredUsers.length === 0 ? (
               <div className="empty-state-card no-border">
-                <h3>No hay usuarios cargados.</h3>
+                <h3>{searchTerm ? 'No se encontraron usuarios.' : 'No hay usuarios cargados.'}</h3>
               </div>
             ) : (
-              users.map((user) => (
-                <div key={user.id} className="user-list-item">
-                  <div className="user-main-info">
-                    <strong>{user.username}</strong>
-                    <span>{user.email}</span>
-                    <span>{user.phone || 'Sin teléfono'}</span>
-                  </div>
+              filteredUsers.map((user) => {
+                const targetRole = normalizeRole(user.role);
+                const isSuperAdmin = targetRole === 'superAdmin';
+                const isCurrentUser = currentUser?.id === user.id;
+                const isAdmin = isAdminRole(currentUser.role);
+                const canEdit = !isSuperAdmin && !isCurrentUser && !(isAdmin && targetRole === 'admin');
 
-                  <div className="user-meta">
-                    <span className="role-pill">{formatRole(user.role)}</span>
-                  </div>
+                return (
+                  <div key={user.id} className="user-list-item">
+                    <div className="user-main-info">
+                      <strong>{user.username}</strong>
+                      <span>{user.email}</span>
+                      <span>{user.phone || 'Sin teléfono'}</span>
+                    </div>
 
-                  <div className="admin-action-row compact-actions">
-                    <button type="button" className="save-button secondary" onClick={() => handleEdit(user)}>
-                      Editar
-                    </button>
-                    <button type="button" className="delete-button" onClick={() => handleDelete(user.id, user.username)} disabled={isDeletingId === user.id}>
-                      {isDeletingId === user.id ? 'Eliminando...' : 'Eliminar'}
-                    </button>
+                    <div className="user-meta">
+                      <span className={`role-pill ${isSuperAdmin ? 'role-superadmin' : ''}`}>{formatRole(user.role)}</span>
+                      <span className={`status-pill ${user.isActive === false ? 'status-inactive' : ''}`}>
+                        {user.isActive === false ? 'Deshabilitado' : 'Activo'}
+                      </span>
+                    </div>
+
+                    <div className="user-access-toggle">
+                      <label className="access-toggle-label">
+                        <span className="access-toggle-text">Acceso general</span>
+                        <button
+                          type="button"
+                          className={`access-toggle-btn ${user.isActive === false ? 'active' : ''} ${!canEdit ? 'disabled' : ''}`}
+                          onClick={() => handleToggleAccess(user)}
+                          disabled={!canEdit || togglingId === user.id}
+                          title={!canEdit ? 'No tienes permisos para modificar este usuario' : user.isActive === false ? 'Habilitar acceso' : 'Deshabilitar acceso'}
+                          aria-label={user.isActive === false ? 'Habilitar acceso general' : 'Deshabilitar acceso general'}
+                        >
+                          {togglingId === user.id ? <span className="toggle-loading">…</span> : null}
+                        </button>
+                      </label>
+                    </div>
+
+                    <div className="user-page-access">
+                      <div className="page-access-header">Acceso por página</div>
+                      <div className="page-access-grid">
+                        {PAGE_ACCESS_LIST.map((page) => {
+                          const pageAccess = getPageAccess(user, page.key);
+                          const isDisabled = !canEdit || isSuperAdmin || isCurrentUser;
+                          const toggleId = `${user.id}:${page.key}`;
+
+                          return (
+                            <div key={page.key} className="page-access-item">
+                              <span className="page-access-label" title={page.label}>
+                                {page.label}
+                              </span>
+                              <button
+                                type="button"
+                                className={`page-toggle-btn ${pageAccess ? 'active' : ''} ${isDisabled ? 'disabled' : ''}`}
+                                onClick={() => handleTogglePageAccess(user, page.key)}
+                                disabled={isDisabled || pageToggling[toggleId]}
+                                title={isDisabled ? 'No tienes permisos para modificar este acceso' : pageAccess ? 'Deshabilitar acceso' : 'Habilitar acceso'}
+                                aria-label={pageAccess ? `Deshabilitar acceso a ${page.label}` : `Habilitar acceso a ${page.label}`}
+                              >
+                                {pageToggling[toggleId] ? <span className="toggle-loading">…</span> : null}
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="admin-action-row compact-actions">
+                      {canEdit && (
+                        <button type="button" className="save-button secondary" onClick={() => handleEdit(user)}>
+                          Editar
+                        </button>
+                      )}
+                      {canEdit && !isSuperAdmin && (
+                        <button type="button" className="delete-button" onClick={() => handleDelete(user.id, user.username)} disabled={isDeletingId === user.id}>
+                          {isDeletingId === user.id ? 'Eliminando...' : 'Eliminar'}
+                        </button>
+                      )}
+                      {!canEdit && <span className="no-permissions-badge">Sin permisos</span>}
+                    </div>
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </section>
