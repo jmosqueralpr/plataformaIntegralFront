@@ -731,8 +731,7 @@
    - Toggle de acceso general (isActive)
    - Grid de toggles por página (pageAccess)
    - Restricciones por rol (superAdmin, admin)
-   ======================================================================== */
-   - Toggles -> preparados para .toggle component
+   - Toggles preparados para .toggle component
    - Grid responsive con breakpoints consistentes
    - Todos valores hardcoded -> var(--token)
 
