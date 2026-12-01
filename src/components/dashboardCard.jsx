@@ -23,6 +23,7 @@ const getPageAccess = (pageAccess, pageKey) => {
 export function DashboardCard({ title = 'titleXD', link = 'linkXD', text = 'textXD', icon: Icon }) {
   const navigate = useNavigate();
   const [hasAccess, setHasAccess] = useState(true);
+  const [showAccessModal, setShowAccessModal] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -71,25 +72,88 @@ export function DashboardCard({ title = 'titleXD', link = 'linkXD', text = 'text
   }, [link]);
 
   const handleNavigation = () => {
+    if (!hasAccess) {
+      setShowAccessModal(true);
+      return;
+    }
     navigate('/' + link);
   };
 
+  const overlayStyle = {
+    position: 'fixed',
+    inset: 0,
+    background: 'rgba(0, 0, 0, 0.5)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1000,
+  };
+
+  const modalStyle = {
+    background: 'var(--color-bg-secondary, #1f2937)',
+    color: 'var(--color-text-primary, #f9fafb)',
+    borderRadius: 'var(--radius-lg, 12px)',
+    padding: '24px 28px',
+    maxWidth: '420px',
+    width: '90%',
+    boxShadow: '0 10px 40px rgba(0, 0, 0, 0.4)',
+    textAlign: 'center',
+  };
+
   return (
-    <div
-      onClick={handleNavigation}
-      className="section-box"
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => e.key === 'Enter' && handleNavigation()}
-    >
-      <div className="card-top-row">
-        <div className="card-title-group">
-          {Icon && <Icon className="card-icon" />}
-          <h2 className="title-card">{title}</h2>
+    <>
+      <div
+        onClick={handleNavigation}
+        className="section-box"
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => e.key === 'Enter' && handleNavigation()}
+      >
+        <div className="card-top-row">
+          <div className="card-title-group">
+            {Icon && <Icon className="card-icon" />}
+            <h2 className="title-card">{title}</h2>
+          </div>
+          <FiArrowUpRight className="card-arrow" />
         </div>
-        <FiArrowUpRight className="card-arrow" />
+        <p className="text-card" style={hasAccess ? undefined : { color: '#ef4444' }}>{text}</p>
       </div>
-      <p className="text-card" style={hasAccess ? undefined : { color: '#ef4444' }}>{text}</p>
-    </div>
+
+      {showAccessModal && (
+        <div
+          style={overlayStyle}
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowAccessModal(false);
+          }}
+        >
+          <div
+            style={modalStyle}
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 style={{ marginTop: 0, color: '#ef4444' }}>Acceso denegado</h3>
+            <p>No tenés permisos para acceder a {title}.</p>
+            <p>Solicitá acceso al administrador para poder ingresar a esta página.</p>
+            <button
+              type="button"
+              onClick={() => setShowAccessModal(false)}
+              style={{
+                marginTop: '12px',
+                padding: '8px 20px',
+                background: 'var(--color-primary, #2563eb)',
+                color: '#fff',
+                border: 'none',
+                borderRadius: 'var(--radius-lg, 8px)',
+                cursor: 'pointer',
+              }}
+            >
+              Entendido
+            </button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
