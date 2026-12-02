@@ -279,7 +279,7 @@ const Configuration = () => {
 
         <div className="config-header-actions">
           {isAdminUser && (
-            <button type="button" className="save-button secondary" onClick={() => navigate('/userManagement')}>
+            <button type="button" className="btn btn-elevated btn-elevated-primary" onClick={() => navigate('/userManagement')}>
               Administración de usuarios
             </button>
           )}
@@ -359,7 +359,7 @@ const Configuration = () => {
               />
             </div>
 
-            <button type="submit" className="save-button" disabled={isSavingEmail}>
+            <button type="submit" className="btn btn-elevated btn-elevated-primary" disabled={isSavingEmail}>
               {isSavingEmail ? 'Guardando...' : 'Guardar email'}
             </button>
           </form>
@@ -406,7 +406,7 @@ const Configuration = () => {
               />
             </div>
 
-            <button type="submit" className="save-button secondary" disabled={isSavingPassword}>
+            <button type="submit" className="btn btn-elevated btn-elevated-primary" disabled={isSavingPassword}>
               {isSavingPassword ? 'Actualizando...' : 'Actualizar contraseña'}
             </button>
           </form>

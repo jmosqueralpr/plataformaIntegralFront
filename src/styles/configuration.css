@@ -78,6 +78,8 @@
 
 /* Config card - extiende .card del Design System */
 .config-card {
+  display: flex;
+  flex-direction: column;
   background: linear-gradient(180deg, var(--color-bg-card) 0%, var(--color-bg-secondary) 100%);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-2xl);
@@ -256,8 +258,13 @@
 
 .user-form {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--space-4);
+}
+
+.user-form > .btn {
+  margin-top: auto;
 }
 
 .form-group {
