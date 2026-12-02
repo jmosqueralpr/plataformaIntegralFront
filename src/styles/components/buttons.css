@@ -125,6 +125,98 @@
 }
 
 /* ----------------------------------------------------------------------
+   VARIANTES ELEVADAS (estilo asistente Telegram)
+   ---------------------------------------------------------------------- */
+.btn-elevated {
+  min-height: 48px;
+  padding: 0 var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-xl);
+  color: white;
+  font-weight: var(--font-bold);
+  box-shadow: var(--shadow-brand-md);
+  transition:
+    transform var(--transition-base),
+    filter var(--transition-base),
+    box-shadow var(--transition-base);
+}
+
+.btn-elevated:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.btn-elevated-success {
+  background: linear-gradient(135deg, var(--color-success) 0%, #16a34a 100%);
+}
+
+.btn-elevated-success:hover:not(:disabled) {
+  box-shadow: 0 11px 26px var(--color-success-glow);
+}
+
+.btn-elevated-danger {
+  background: linear-gradient(135deg, var(--color-danger) 0%, #dc2626 100%);
+}
+
+.btn-elevated-danger:hover:not(:disabled) {
+  box-shadow: 0 11px 26px var(--color-danger-glow);
+}
+
+.btn-elevated-primary {
+  background: linear-gradient(135deg, var(--color-info) 0%, var(--color-brand-500) 100%);
+}
+
+.btn-elevated-primary:hover:not(:disabled) {
+  box-shadow: 0 11px 26px var(--color-brand-glow);
+}
+
+.btn-elevated-secondary {
+  background: rgba(148, 163, 184, 0.12);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border-default);
+  box-shadow: var(--shadow-sm);
+}
+
+.btn-elevated-secondary:hover:not(:disabled) {
+  background: rgba(148, 163, 184, 0.2);
+  border-color: var(--color-border-strong);
+}
+
+/* ----------------------------------------------------------------------
+   NOTA DE USO - VARIANTES ELEVADAS (estilo principal del sitio)
+   ----------------------------------------------------------------------
+   Son el estilo por defecto para CTAs y acciones de toda la app.
+
+   COMPOSICIÓN (siempre las 3 clases):
+     class="btn btn-elevated btn-elevated-<color>"
+
+   MAPEO DE COLOR → ACCIÓN:
+     btn-elevated-success   → Aceptar / Guardar / Confirmar
+     btn-elevated-primary   → Editar / Acción principal (azul)
+     btn-elevated-secondary → Cancelar / Volver / Secundaria
+     btn-elevated-danger    → Eliminar / Destructiva (rojo)
+
+   TAMAÑOS:
+     Base: min-height 48px (no requiere extra).
+     Compacto: agregar `btn-sm` (redefine padding; anula min-height
+     con style={{ minHeight: 'auto' }} si hace falta).
+     Grande: agregar `btn-lg`.
+
+   ESTADOS:
+     Deshabilitado: agregar el atributo `disabled` (estilos ya cubiertos).
+     Cargando: agregar `btn-loading` (oculta texto y muestra spinner).
+
+   ICONOS:
+     Usar react-icons/fi dentro del botón; el `gap` del .btn los separa.
+
+   REGLAS:
+     - NO hardcodear colores/radios/sombras: usar tokens var(--*).
+     - Usar <button type="button"> (o type="submit" en formularios).
+     - No crear estilos de botón en el CSS de cada página: usar estas clases.
+     - Mantener una sola acción por color por contexto (jerarquía visual).
+*/
+
+/* ----------------------------------------------------------------------
    TAMAÑOS
    ---------------------------------------------------------------------- */
 .btn-sm {
@@ -156,13 +248,18 @@
    ---------------------------------------------------------------------- */
 .btn-loading {
   position: relative;
-  color: transparent !important;
+  font-size: 0 !important;
   pointer-events: none;
 }
 
 .btn-loading::after {
   content: "";
   position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: auto;
   width: 18px;
   height: 18px;
   border: 2px solid currentColor;
@@ -234,6 +331,12 @@
    - Estados: loading, disabled, focus-visible
    - btn-group para agrupación
    - Alias legacy para migración gradual
+
+   v1.1.0 (2026-12-02) - Variantes elevadas (estilo principal del sitio)
+   - .btn-elevated + .btn-elevated-success/primary/secondary/danger
+   - min-height 48px, radio xl, gradiente, hover brightness + elevación
+   - Fix .btn-loading (spinner visible usando currentColor)
+   - Nota de uso y reglas incluidas en el archivo
 
    PRÓXIMOS:
    [ ] .btn-link para enlaces estilo botón

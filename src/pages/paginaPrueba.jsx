@@ -139,6 +139,29 @@ const PaginaPrueba = () => {
               <FiTrash2 /> Eliminar (disabled)
             </button>
           </div>
+
+          <h3
+            style={{
+              margin: 'var(--space-5, 1.5rem) 0 var(--space-2, 0.5rem)',
+              fontSize: 'var(--text-md, 1rem)',
+            }}
+          >
+            Elevados (estilo Telegram)
+          </h3>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-3, 0.75rem)' }}>
+            <button type="button" className="btn btn-elevated btn-elevated-success">
+              <FiCheck /> Aceptar
+            </button>
+            <button type="button" className="btn btn-elevated btn-elevated-primary">
+              <FiEdit /> Editar
+            </button>
+            <button type="button" className="btn btn-elevated btn-elevated-secondary">
+              <FiX /> Cancelar
+            </button>
+            <button type="button" className="btn btn-elevated btn-elevated-danger">
+              <FiTrash2 /> Eliminar
+            </button>
+          </div>
         </section>
       </main>
     </div>
