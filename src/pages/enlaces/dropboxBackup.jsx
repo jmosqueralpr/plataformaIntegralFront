@@ -112,7 +112,7 @@ const DropboxBackup = () => (
       </Link>
 
       <section className="enlaces-page-hero enlaces-dropbox-hero">
-        <div>
+        <div className="enlaces-dropbox-copy">
           <span className="enlaces-eyebrow">Archivos · Dropbox</span>
           <h1>Backups de embarcaciones</h1>
           <p>Elegí una embarcación para cargar archivos o consultar la carpeta compartida.</p>
