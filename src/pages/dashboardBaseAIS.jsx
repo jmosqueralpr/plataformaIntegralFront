@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useContext, useRef } from 'react';
+import React, { useEffect, useState, useContext, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AuthContext from '../context/authContext';
 import config from '../config';
@@ -60,7 +60,23 @@ const DashboardBaseAIS = () => {
       resizeTextarea(descripcionAisRxRef);
       resizeTextarea(descripcionAisTxRef);
     }
-  }, [showModal, newBase]);
+  }, [showModal]);
+
+  useEffect(() => {
+    const anyModalOpen = showModal || showExportModal || showExportSubmenu;
+    if (!anyModalOpen) return;
+
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setShowModal(false);
+        setShowExportModal(false);
+        setShowExportSubmenu(false);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showModal, showExportModal, showExportSubmenu]);
 
   const fetchBases = async () => {
     setLoading(true);
@@ -203,18 +219,23 @@ const DashboardBaseAIS = () => {
   // Fetch available years from campaigns across all bases
   const fetchAvailableYears = async () => {
     try {
+      const results = await Promise.all(
+        bases.map((base) =>
+          fetch(`${config.baseURL}/api/base-anual/${base._id}`, {
+            method: 'GET',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+          })
+            .then((r) => (r.ok ? r.json() : []))
+            .catch(() => [])
+        )
+      );
+
       const yearSet = new Set();
-      for (const base of bases) {
-        const response = await fetch(`${config.baseURL}/api/base-anual/${base._id}`, {
-          method: 'GET',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-        });
-        if (response.ok) {
-          const campaigns = await response.json();
-          campaigns.forEach(c => yearSet.add(c.anio));
-        }
-      }
+      results.forEach((campaigns) => {
+        (campaigns || []).forEach((c) => yearSet.add(c.anio));
+      });
+
       const years = Array.from(yearSet).sort((a, b) => b - a);
       setAvailableYears(years);
       if (years.length > 0 && !years.includes(exportYear)) {
@@ -227,27 +248,32 @@ const DashboardBaseAIS = () => {
 
   // Fetch all campaigns for a specific year across all bases
   const fetchCampaignsByYear = async (year) => {
+    const results = await Promise.all(
+      bases.map((base) =>
+        fetch(`${config.baseURL}/api/base-anual/${base._id}`, {
+          method: 'GET',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+        })
+          .then((r) => (r.ok ? r.json() : []))
+          .catch(() => [])
+      )
+    );
+
     const allItems = [];
-    for (const base of bases) {
-      const response = await fetch(`${config.baseURL}/api/base-anual/${base._id}`, {
-        method: 'GET',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-      });
-      if (response.ok) {
-        const campaigns = await response.json();
-        const campaign = campaigns.find(c => c.anio === year);
-        if (campaign && campaign.a_enviar && campaign.a_enviar.length > 0) {
-          campaign.a_enviar.forEach(item => {
-            allItems.push({
-              base: base.nombre_base,
-              elemento: item.nombre,
-              cantidad: item.cantidad || 1,
-            });
+    bases.forEach((base, index) => {
+      const campaigns = results[index] || [];
+      const campaign = campaigns.find((c) => c.anio === year);
+      if (campaign && campaign.a_enviar && campaign.a_enviar.length > 0) {
+        campaign.a_enviar.forEach((item) => {
+          allItems.push({
+            base: base.nombre_base,
+            elemento: item.nombre,
+            cantidad: item.cantidad || 1,
           });
-        }
+        });
       }
-    }
+    });
     return allItems;
   };
 
@@ -457,27 +483,34 @@ const DashboardBaseAIS = () => {
     }
   };
 
-  const filteredBases = bases.filter((base) => {
-    const hayCoincidenciaTexto =
-      !searchTerm ||
-      `${base.nombre_base || ''} ${base.descripcion_base || ''} ${base.nombre_comunicante || ''}`
-        .toLowerCase()
-        .includes(searchTerm.toLowerCase());
+  const filteredBases = useMemo(() => {
+    const term = searchTerm.toLowerCase();
+    return bases.filter((base) => {
+      const hayCoincidenciaTexto =
+        !term ||
+        `${base.nombre_base || ''} ${base.descripcion_base || ''} ${base.nombre_comunicante || ''}`
+          .toLowerCase()
+          .includes(term);
 
-    const hayCoincidenciaTipo =
-      typeFilter === 'all' ||
-      (base.tipo_base || 'Temporal').toLowerCase() === typeFilter;
+      const hayCoincidenciaTipo =
+        typeFilter === 'all' ||
+        (base.tipo_base || 'Temporal').toLowerCase() === typeFilter;
 
-    return hayCoincidenciaTexto && hayCoincidenciaTipo;
-  });
+      return hayCoincidenciaTexto && hayCoincidenciaTipo;
+    });
+  }, [bases, searchTerm, typeFilter]);
 
-  const totalBases = bases.length;
-  const totalPermanentes = bases.filter(
-    (base) => base.tipo_base?.toLowerCase() === 'permanente'
-  ).length;
-  const totalTemporales = bases.filter(
-    (base) => base.tipo_base?.toLowerCase() !== 'permanente'
-  ).length;
+  const { totalBases, totalPermanentes, totalTemporales } = useMemo(() => {
+    let permanentes = 0;
+    for (const base of bases) {
+      if (base.tipo_base?.toLowerCase() === 'permanente') permanentes += 1;
+    }
+    return {
+      totalBases: bases.length,
+      totalPermanentes: permanentes,
+      totalTemporales: bases.length - permanentes,
+    };
+  }, [bases]);
 
   return (
     <div className="ais-dashboard-container">
@@ -489,7 +522,7 @@ const DashboardBaseAIS = () => {
 
         <div className="ais-dashboard-actions">
           <button
-            className="ais-btn-secondary"
+            className="btn btn-elevated btn-elevated-secondary"
             onClick={() => {
               setShowExportSubmenu(true);
             }}
@@ -498,7 +531,7 @@ const DashboardBaseAIS = () => {
             Exportar
           </button>
           <button
-            className="ais-btn-primary"
+            className="btn btn-elevated btn-elevated-primary"
             onClick={openCreateBaseModal}
           >
             + Nueva Base
@@ -558,7 +591,16 @@ const DashboardBaseAIS = () => {
               <div
                 key={base._id}
                 className="ais-base-card"
+                role="button"
+                tabIndex={0}
+                aria-label={`Ver detalle de ${base.nombre_base}`}
                 onClick={() => navigate(`/BaseAIS/${base._id}`)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    navigate(`/BaseAIS/${base._id}`);
+                  }
+                }}
               >
                 <div className="ais-base-header">
                   <span
@@ -607,6 +649,9 @@ const DashboardBaseAIS = () => {
       {showModal && (
         <div
           className="modalOverlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label={editingBaseId ? 'Editar Base AIS' : 'Nueva Base AIS'}
           onMouseDown={(e) => {
             if (e.target.classList.contains('modalOverlay')) {
               setShowModal(false);
@@ -724,7 +769,7 @@ const DashboardBaseAIS = () => {
               />
             </div>
 
-            <button className="ais-btn-primary" onClick={saveBase}>
+            <button className="btn btn-elevated btn-elevated-success" onClick={saveBase}>
               {editingBaseId ? 'Guardar cambios' : 'Crear Base'}
             </button>
           </div>
@@ -733,7 +778,7 @@ const DashboardBaseAIS = () => {
 
       {/* Export Submenu */}
       {showExportSubmenu && (
-        <div className="modal-overlay" onClick={() => setShowExportSubmenu(false)}>
+        <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Exportar a Excel" onClick={() => setShowExportSubmenu(false)}>
           <div className="modal-content export-modal" onClick={e => e.stopPropagation()}>
             <div className="modal-topbar">
               <span className="modal-tag">Exportar a Excel</span>
@@ -744,7 +789,7 @@ const DashboardBaseAIS = () => {
 
             <div className="modal-actions" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 'var(--space-3)', width: '100%' }}>
               <button
-                className="ais-btn-primary"
+                className="btn btn-elevated btn-elevated-primary"
                 style={{ minWidth: 200 }}
                 onClick={() => {
                   setShowExportSubmenu(false);
@@ -755,7 +800,7 @@ const DashboardBaseAIS = () => {
                 {exportLoading ? 'Generando...' : 'Exportar información de las bases'}
               </button>
               <button
-                className="ais-btn-primary"
+                className="btn btn-elevated btn-elevated-primary"
                 style={{ minWidth: 200 }}
                 onClick={() => {
                   setShowExportSubmenu(false);
@@ -766,7 +811,7 @@ const DashboardBaseAIS = () => {
               >
                 Exportar campaña específica (por año)
               </button>
-              <button className="ais-btn-secondary" style={{ minWidth: 200 }} onClick={() => setShowExportSubmenu(false)}>
+              <button className="btn btn-elevated btn-elevated-secondary" style={{ minWidth: 200 }} onClick={() => setShowExportSubmenu(false)}>
                 Cancelar
               </button>
             </div>
@@ -776,7 +821,7 @@ const DashboardBaseAIS = () => {
 
       {/* Export Modal */}
       {showExportModal && (
-        <div className="modal-overlay" onClick={() => setShowExportModal(false)}>
+        <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Exportar campaña" onClick={() => setShowExportModal(false)}>
           <div className="modal-content export-modal" onClick={e => e.stopPropagation()}>
             <div className="modal-topbar">
               <span className="modal-tag">Exportar a Excel</span>
@@ -807,10 +852,10 @@ const DashboardBaseAIS = () => {
             </div>
 
             <div className="modal-actions">
-              <button className="ais-btn-secondary" onClick={() => setShowExportModal(false)} disabled={exportLoading}>
+              <button className="btn btn-elevated btn-elevated-secondary" onClick={() => setShowExportModal(false)} disabled={exportLoading}>
                 Cancelar
               </button>
-              <button className="ais-btn-primary" onClick={generateExcelExport} disabled={exportLoading || availableYears.length === 0}>
+              <button className="btn btn-elevated btn-elevated-primary" onClick={generateExcelExport} disabled={exportLoading || availableYears.length === 0}>
                 {exportLoading ? 'Generando...' : 'Exportar'}
               </button>
             </div>
