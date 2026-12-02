@@ -240,13 +240,52 @@ const TaskManager = () => {
     }
   };
 
+  const confirmAction = (message) =>
+    new Promise((resolve) => {
+      toast(
+        ({ closeToast }) => (
+          <div>
+            <p style={{ marginBottom: 'var(--space-3, 12px)' }}>{message}</p>
+            <div style={{ display: 'flex', gap: 'var(--space-2, 8px)', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="save-button secondary"
+                onClick={() => {
+                  closeToast();
+                  resolve(false);
+                }}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="delete-button"
+                onClick={() => {
+                  closeToast();
+                  resolve(true);
+                }}
+              >
+                Confirmar
+              </button>
+            </div>
+          </div>
+        ),
+        {
+          autoClose: false,
+          closeOnClick: false,
+          closeButton: false,
+          draggable: false,
+        }
+      );
+    });
+
   const updateTask = async () => {
     if (!selectedTask || !selectedTask._id) {
       toast.error('No hay una tarea válida para actualizar.');
       return;
     }
 
-    const confirmed = window.confirm(
+    const confirmed = await confirmAction(
       'La información de la tarea cambiará permanentemente. ¿Deseás continuar?'
     );
 
@@ -291,7 +330,7 @@ const TaskManager = () => {
   };
 
   const deleteTask = async (taskId) => {
-    const confirmed = window.confirm(
+    const confirmed = await confirmAction(
       'La tarea se eliminará permanentemente. ¿Estás seguro?'
     );
 
