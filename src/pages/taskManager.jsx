@@ -390,7 +390,7 @@ const TaskManager = () => {
         </div>
         <button
           type="button"
-          className="btn btn-primary btn-lg"
+          className="btn btn-elevated btn-elevated-primary btn-lg"
           onClick={() => openModal(getDefaultTask())}
         >
           + Nueva tarea
@@ -703,13 +703,13 @@ const TaskManager = () => {
               <button type="button" className="secondary-btn" onClick={closeModal}>
                 Cancelar
               </button>
-              <button type="button" className="primary-btn" onClick={handleUpdateCreate}>
+              <button type="button" className="btn btn-elevated btn-elevated-success" onClick={handleUpdateCreate}>
                 {isNewTask ? 'Crear tarea' : 'Guardar cambios'}
               </button>
               {selectedTask?._id && (
                 <button
                   type="button"
-                  className="danger-btn"
+                  className="btn btn-elevated btn-elevated-danger"
                   onClick={() => deleteTask(selectedTask._id)}
                 >
                   Eliminar tarea

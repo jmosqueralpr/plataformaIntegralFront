@@ -69,7 +69,7 @@ const TaskCard = ({ task, onClick, onQuickStatusChange }) => {
         </button>
         <button
           type="button"
-          className="task-card-action"
+          className="btn btn-elevated btn-elevated-primary btn-sm"
           onClick={(e) => {
             e.stopPropagation();
             onClick?.();

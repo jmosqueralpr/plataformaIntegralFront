@@ -922,9 +922,8 @@
     flex-direction: column-reverse;
   }
 
-  .task-modal-footer .primary-btn,
-  .task-modal-footer .secondary-btn,
-  .task-modal-footer .danger-btn {
+  .task-modal-footer .btn,
+  .task-modal-footer .secondary-btn {
     width: 100%;
   }
 }
