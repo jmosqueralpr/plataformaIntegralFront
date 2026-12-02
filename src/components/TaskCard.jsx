@@ -20,7 +20,7 @@ const TaskCard = ({ task, onClick, onQuickStatusChange }) => {
 
     const today = new Date();
     const dueDate = new Date(`${value}T00:00:00`);
-    return dueDate < today && task.status !== 'Completada';
+    return dueDate < today && task.status !== 'Finalizada';
   };
 
   const statusClass = `status-badge status-${(task.status || 'no-iniciada').toLowerCase().replace(/\s+/g, '-')}`;
@@ -62,7 +62,7 @@ const TaskCard = ({ task, onClick, onQuickStatusChange }) => {
           className="task-card-action task-card-action-primary"
           onClick={(e) => {
             e.stopPropagation();
-            onQuickStatusChange?.('Completada');
+            onQuickStatusChange?.('Finalizada');
           }}
         >
           Marcar listo

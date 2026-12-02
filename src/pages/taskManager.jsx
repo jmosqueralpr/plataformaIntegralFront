@@ -23,6 +23,13 @@ const priorityRank = {
   Baja: 1,
 };
 
+const VALID_STATUSES = ['No iniciada', 'En proceso', 'Finalizada'];
+
+const normalizeStatus = (status) => {
+  if (status === 'En curso') return 'En proceso';
+  return VALID_STATUSES.includes(status) ? status : 'No iniciada';
+};
+
 const getLocalDateString = () => {
   const date = new Date();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -35,6 +42,7 @@ const TaskManager = () => {
   const [results, setResults] = useState([]);
   const { authUser } = useContext(AuthContext);
   const [assignedUsers, setAssignedUsers] = useState([]);
+  const [assignUserId, setAssignUserId] = useState('');
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('Todos');
@@ -67,7 +75,7 @@ const TaskManager = () => {
       }
 
       const data = await response.json();
-      setAssignedUsers(data);
+      setAssignedUsers((data || []).map((u) => (typeof u === 'string' ? u : u.username)));
     } catch (error) {
       notify('error', 'No se pudieron cargar los usuarios asignables');
       console.error('Error en la búsqueda de usuarios:', error);
@@ -176,6 +184,7 @@ const TaskManager = () => {
       task
         ? {
             ...task,
+            status: normalizeStatus(task.status),
             assignedTo: Array.isArray(task.assignedTo) ? task.assignedTo : [],
           }
         : getDefaultTask()
@@ -187,14 +196,12 @@ const TaskManager = () => {
   };
 
   const addAssignedUser = () => {
-    const input = document.getElementById('assigned-user-input');
-    const value = input?.value?.trim();
+    const value = assignUserId?.trim();
 
     if (!value) return;
 
     if (!assignedUsers.includes(value)) {
       notify('warning', 'Ese usuario no está disponible para asignar');
-      input.value = '';
       return;
     }
 
@@ -207,7 +214,7 @@ const TaskManager = () => {
       });
     }
 
-    input.value = '';
+    setAssignUserId('');
   };
 
   const createTask = async () => {
@@ -672,29 +679,22 @@ const TaskManager = () => {
                   </div>
 
                   <div className="assigned-input-wrap">
-                    <input
-                      id="assigned-user-input"
-                      type="text"
+                    <select
                       className="modal-text-box"
-                      placeholder="Asignar usuario"
-                      list="assigned-users-list"
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          addAssignedUser();
-                        }
-                      }}
-                    />
-                    <button type="button" className="modal-btn-secondary" onClick={addAssignedUser}>
+                      value={assignUserId}
+                      onChange={(e) => setAssignUserId(e.target.value)}
+                    >
+                      <option value="">Seleccionar usuario...</option>
+                      {assignedUsers
+                        .filter((user) => !(selectedTask.assignedTo || []).includes(user))
+                        .map((user) => (
+                          <option key={user} value={user}>{user}</option>
+                        ))}
+                    </select>
+                    <button type="button" className="btn btn-elevated btn-elevated-primary btn-sm" onClick={addAssignedUser}>
                       Agregar
                     </button>
                   </div>
-
-                  <datalist id="assigned-users-list">
-                    {assignedUsers.map((user) => (
-                      <option key={user} value={user} />
-                    ))}
-                  </datalist>
                 </div>
               </div>
             </div>
