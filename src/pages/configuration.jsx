@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import AuthContext from '../context/authContext';
 import '../styles/configuration.css';
 import config from '../../src/config';
-import { toast } from 'react-toastify';
+import { notify, confirmAction } from '../utils/swal';
 
 // Datos de ejemplo simulados del servidor
 const sampleUserData = [
@@ -104,7 +104,7 @@ const Configuration = () => {
           setAvatarPreview(data.avatar);
         }
       } catch (error) {
-        toast.error(error.message || 'No se pudo cargar el perfil.');
+        notify('error', error.message || 'No se pudo cargar el perfil.');
       }
     };
 
@@ -127,7 +127,7 @@ const Configuration = () => {
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      toast.error('Seleccioná un archivo de imagen válido.');
+      notify('error', 'Seleccioná un archivo de imagen válido.');
       return;
     }
 
@@ -149,9 +149,9 @@ const Configuration = () => {
         localStorage.setItem(CONFIG_STORAGE_AVATAR_KEY, result);
         setAvatarPreview(result);
         setUserAvatar(result);
-        toast.success('Foto de perfil actualizada.');
+        notify('success', 'Foto de perfil actualizada.');
       } catch (error) {
-        toast.error(error.message || 'No se pudo guardar la foto.');
+        notify('error', error.message || 'No se pudo guardar la foto.');
       }
     };
     reader.readAsDataURL(file);
@@ -172,9 +172,9 @@ const Configuration = () => {
       localStorage.removeItem(CONFIG_STORAGE_AVATAR_KEY);
       setAvatarPreview('');
       setUserAvatar('');
-      toast.info('Se eliminó la foto de perfil.');
+      notify('info', 'Se eliminó la foto de perfil.');
     } catch (error) {
-      toast.error(error.message || 'No se pudo quitar la foto.');
+      notify('error', error.message || 'No se pudo quitar la foto.');
     }
   };
 
@@ -183,7 +183,7 @@ const Configuration = () => {
     const trimmedEmail = newEmail.trim();
 
     if (!trimmedEmail || !/\S+@\S+\.\S+/.test(trimmedEmail)) {
-      toast.error('Ingresá un email válido antes de guardar.');
+      notify('error', 'Ingresá un email válido antes de guardar.');
       return;
     }
 
@@ -200,9 +200,9 @@ const Configuration = () => {
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || 'No se pudo cambiar el email.');
 
-      toast.success('El correo electrónico se actualizó correctamente.');
+      notify('success', 'El correo electrónico se actualizó correctamente.');
     } catch (error) {
-      toast.error(error.message || 'No se pudo cambiar el email.');
+      notify('error', error.message || 'No se pudo cambiar el email.');
     } finally {
       setIsSavingEmail(false);
     }
@@ -212,17 +212,17 @@ const Configuration = () => {
     e.preventDefault();
 
     if (!oldPassword || !newPassword || !rNewPassword) {
-      toast.error('Completá la contraseña actual, la nueva y la confirmación.');
+      notify('error', 'Completá la contraseña actual, la nueva y la confirmación.');
       return;
     }
 
     if (newPassword.length < 6) {
-      toast.error('La nueva contraseña debe tener al menos 6 caracteres.');
+      notify('error', 'La nueva contraseña debe tener al menos 6 caracteres.');
       return;
     }
 
     if (newPassword !== rNewPassword) {
-      toast.error('Las contraseñas nuevas no coinciden.');
+      notify('error', 'Las contraseñas nuevas no coinciden.');
       return;
     }
 
@@ -239,12 +239,12 @@ const Configuration = () => {
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || 'No se pudo cambiar la contraseña.');
 
-      toast.success('La contraseña se actualizó correctamente.');
+      notify('success', 'La contraseña se actualizó correctamente.');
       setOldPassword('');
       setNewPassword('');
       setRNewPassword('');
     } catch (error) {
-      toast.error(error.message || 'No se pudo cambiar la contraseña.');
+      notify('error', error.message || 'No se pudo cambiar la contraseña.');
     } finally {
       setIsSavingPassword(false);
     }

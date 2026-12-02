@@ -2,7 +2,7 @@ import React, { useEffect, useState, useContext, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AuthContext from '../context/authContext';
 import config from '../config';
-import { toast } from 'react-toastify';
+import { notify, confirmAction } from '../utils/swal';
 import * as XLSX from 'xlsx';
 
 import '../styles/dashboardBaseAIS.css';
@@ -76,7 +76,7 @@ const DashboardBaseAIS = () => {
       const data = await response.json();
       setBases(data);
     } catch {
-      toast.error('No se pudieron cargar las bases AIS');
+      notify('error', 'No se pudieron cargar las bases AIS');
     } finally {
       setLoading(false);
     }
@@ -132,7 +132,7 @@ const DashboardBaseAIS = () => {
 
   const saveBase = async () => {
     if (!newBase.nombre_base || !newBase.tipo_base) {
-      toast.error('Nombre y tipo de base son obligatorios');
+      notify('error', 'Nombre y tipo de base son obligatorios');
       return;
     }
 
@@ -140,7 +140,7 @@ const DashboardBaseAIS = () => {
       ? `¿Confirmás la actualización de la base "${newBase.nombre_base}"?`
       : `¿Confirmás la creación de la base "${newBase.nombre_base}"?`;
 
-    const confirm = window.confirm(confirmMessage);
+    const confirm = await confirmAction(confirmMessage);
     if (!confirm) return;
 
     try {
@@ -160,7 +160,7 @@ const DashboardBaseAIS = () => {
       if (!response.ok) throw new Error();
 
       const updatedBase = await response.json();
-      toast.success(editingBaseId ? 'Base actualizada correctamente' : 'Base creada correctamente');
+      notify('success', editingBaseId ? 'Base actualizada correctamente' : 'Base creada correctamente');
       setShowModal(false);
       resetBaseForm();
 
@@ -172,14 +172,14 @@ const DashboardBaseAIS = () => {
         fetchBases();
       }
     } catch {
-      toast.error(editingBaseId ? 'Error al actualizar la base' : 'Error al crear la base');
+      notify('error', editingBaseId ? 'Error al actualizar la base' : 'Error al crear la base');
     }
   };
 
   const deleteBase = async (baseToDelete) => {
     if (!baseToDelete?._id) return;
 
-    const confirmed = window.confirm(
+    const confirmed = await confirmAction(
       `¿Seguro que querés eliminar la base "${baseToDelete.nombre_base}"?`
     );
     if (!confirmed) return;
@@ -194,9 +194,9 @@ const DashboardBaseAIS = () => {
       if (!response.ok) throw new Error();
 
       setBases((prev) => prev.filter((base) => base._id !== baseToDelete._id));
-      toast.success('Base eliminada correctamente');
+      notify('success', 'Base eliminada correctamente');
     } catch {
-      toast.error('No se pudo eliminar la base');
+      notify('error', 'No se pudo eliminar la base');
     }
   };
 
@@ -341,10 +341,10 @@ const DashboardBaseAIS = () => {
 
       XLSX.writeFile(wb, `bases_ais_informacion.xlsx`);
       setShowExportSubmenu(false);
-      toast.success(`Excel de información de bases generado correctamente.`);
+      notify('success', `Excel de información de bases generado correctamente.`);
     } catch (error) {
       console.error('Error generating bases Excel:', error);
-      toast.error('No se pudo generar el Excel de bases');
+      notify('error', 'No se pudo generar el Excel de bases');
     } finally {
       setExportLoading(false);
     }
@@ -353,7 +353,7 @@ const DashboardBaseAIS = () => {
   // Generate Excel export
   const generateExcelExport = async () => {
     if (!exportYear) {
-      toast.warning('Seleccioná un año');
+      notify('warning', 'Seleccioná un año');
       return;
     }
 
@@ -362,7 +362,7 @@ const DashboardBaseAIS = () => {
       const items = await fetchCampaignsByYear(exportYear);
 
       if (items.length === 0) {
-        toast.warning(`No hay elementos a enviar para la campaña ${String(exportYear).slice(-2)}/${String(Number(String(exportYear).slice(-2)) + 1).toString().padStart(2, '0')}`);
+        notify('warning', `No hay elementos a enviar para la campaña ${String(exportYear).slice(-2)}/${String(Number(String(exportYear).slice(-2)) + 1).toString().padStart(2, '0')}`);
         setExportLoading(false);
         return;
       }
@@ -448,10 +448,10 @@ const DashboardBaseAIS = () => {
 
       XLSX.writeFile(wb, `elementos_a_enviar_${exportYear}.xlsx`);
       setShowExportModal(false);
-      toast.success(`Excel de elementos a enviar (${campaignLabel}) generado correctamente.`);
+      notify('success', `Excel de elementos a enviar (${campaignLabel}) generado correctamente.`);
     } catch (error) {
       console.error('Error generating Excel:', error);
-      toast.error('No se pudo generar el Excel');
+      notify('error', 'No se pudo generar el Excel');
     } finally {
       setExportLoading(false);
     }

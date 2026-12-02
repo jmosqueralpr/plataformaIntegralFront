@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { notify, confirmAction } from '../utils/swal';
 import config from '../config';
 import '../styles/configuration.css';
 
@@ -138,7 +138,7 @@ const UserManagement = () => {
 
         await loadUsers();
       } catch (error) {
-        toast.error(error.message || 'Error al cargar la administración de usuarios.');
+        notify('error', error.message || 'Error al cargar la administración de usuarios.');
         navigate('/');
       } finally {
         setIsLoading(false);
@@ -166,12 +166,12 @@ const UserManagement = () => {
     event.preventDefault();
 
     if (!form.username.trim() || !form.email.trim()) {
-      toast.error('Completá nombre de usuario y email.');
+      notify('error', 'Completá nombre de usuario y email.');
       return;
     }
 
     if (!editingId && !form.password.trim()) {
-      toast.error('La contraseña es obligatoria para crear un usuario.');
+      notify('error', 'La contraseña es obligatoria para crear un usuario.');
       return;
     }
 
@@ -205,11 +205,11 @@ const UserManagement = () => {
         throw new Error(data.message || 'No se pudo guardar el usuario.');
       }
 
-      toast.success(editingId ? 'Usuario actualizado correctamente.' : 'Usuario creado correctamente.');
+      notify('success', editingId ? 'Usuario actualizado correctamente.' : 'Usuario creado correctamente.');
       resetForm();
       await loadUsers();
     } catch (error) {
-      toast.error(error.message || 'No se pudo guardar el usuario.');
+      notify('error', error.message || 'No se pudo guardar el usuario.');
     } finally {
       setIsSubmitting(false);
     }
@@ -225,45 +225,6 @@ const UserManagement = () => {
       phone: user.phone || '',
     });
   };
-
-  const confirmAction = (message) =>
-    new Promise((resolve) => {
-      toast(
-        ({ closeToast }) => (
-          <div>
-            <p style={{ marginBottom: 'var(--space-3, 12px)' }}>{message}</p>
-            <div style={{ display: 'flex', gap: 'var(--space-2, 8px)', justifyContent: 'flex-end' }}>
-              <button
-                type="button"
-                className="save-button secondary"
-                onClick={() => {
-                  closeToast();
-                  resolve(false);
-                }}
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                className="delete-button"
-                onClick={() => {
-                  closeToast();
-                  resolve(true);
-                }}
-              >
-                Eliminar
-              </button>
-            </div>
-          </div>
-        ),
-        {
-          autoClose: false,
-          closeOnClick: false,
-          closeButton: false,
-          draggable: false,
-        }
-      );
-    });
 
   const handleDelete = async (userId, username) => {
     const confirmed = await confirmAction(`¿Seguro que querés eliminar a ${username}?`);
@@ -282,13 +243,13 @@ const UserManagement = () => {
         throw new Error(data.message || 'No se pudo eliminar el usuario.');
       }
 
-      toast.success('Usuario eliminado correctamente.');
+      notify('success', 'Usuario eliminado correctamente.');
       await loadUsers();
       if (editingId === userId) {
         resetForm();
       }
     } catch (error) {
-      toast.error(error.message || 'No se pudo eliminar el usuario.');
+      notify('error', error.message || 'No se pudo eliminar el usuario.');
     } finally {
       setIsDeletingId(null);
     }
@@ -299,17 +260,17 @@ const UserManagement = () => {
     const targetRole = normalizeRole(user.role);
 
     if (targetRole === 'superAdmin') {
-      toast.error('No se puede deshabilitar al super administrador.');
+      notify('error', 'No se puede deshabilitar al super administrador.');
       return;
     }
 
     if (currentRole === 'admin' && targetRole === 'admin') {
-      toast.error('No puedes deshabilitar a otro administrador.');
+      notify('error', 'No puedes deshabilitar a otro administrador.');
       return;
     }
 
     if (currentUser?.id === user.id) {
-      toast.error('No puedes deshabilitar tu propia cuenta.');
+      notify('error', 'No puedes deshabilitar tu propia cuenta.');
       return;
     }
 
@@ -328,10 +289,10 @@ const UserManagement = () => {
         throw new Error(data.message || 'No se pudo cambiar el acceso.');
       }
 
-      toast.success(`Usuario ${data.user.isActive ? 'habilitado' : 'deshabilitado'} correctamente.`);
+      notify('success', `Usuario ${data.user.isActive ? 'habilitado' : 'deshabilitado'} correctamente.`);
       await loadUsers();
     } catch (error) {
-      toast.error(error.message || 'No se pudo cambiar el acceso del usuario.');
+      notify('error', error.message || 'No se pudo cambiar el acceso del usuario.');
     } finally {
       setTogglingId(null);
     }
@@ -342,17 +303,17 @@ const UserManagement = () => {
     const targetRole = normalizeRole(user.role);
 
     if (targetRole === 'superAdmin') {
-      toast.error('No se puede modificar el acceso del super administrador.');
+      notify('error', 'No se puede modificar el acceso del super administrador.');
       return;
     }
 
     if (currentRole === 'admin' && targetRole === 'admin') {
-      toast.error('No puedes modificar a otro administrador.');
+      notify('error', 'No puedes modificar a otro administrador.');
       return;
     }
 
     if (currentUser?.id === user.id) {
-      toast.error('No puedes modificar tu propio acceso de página.');
+      notify('error', 'No puedes modificar tu propio acceso de página.');
       return;
     }
 
@@ -383,10 +344,10 @@ const UserManagement = () => {
         throw new Error(data.message || 'No se pudo cambiar el acceso de la página.');
       }
 
-      toast.success(`Acceso a ${pageKey} ${newAccess ? 'habilitado' : 'deshabilitado'} correctamente.`);
+      notify('success', `Acceso a ${pageKey} ${newAccess ? 'habilitado' : 'deshabilitado'} correctamente.`);
       await loadUsers();
     } catch (error) {
-      toast.error(error.message || 'No se pudo cambiar el acceso de la página.');
+      notify('error', error.message || 'No se pudo cambiar el acceso de la página.');
     } finally {
       setPageToggling((prev) => {
         const { [`${user.id}:${pageKey}`]: _, ...rest } = prev;

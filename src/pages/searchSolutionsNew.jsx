@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import '../styles/searchSolutionsNew.css';
 import config from '../../src/config';
-import { toast } from 'react-toastify';
+import { notify, confirmAction } from '../utils/swal';
 
 const SearchSolutionsNew = () => {
   const navigate = useNavigate();
@@ -20,7 +20,7 @@ const SearchSolutionsNew = () => {
   };
 
   const handleSubmit = async () => {
-    const isConfirmed = window.confirm("¿Seguro que quieres crear esta solución técnica?");
+    const isConfirmed = await confirmAction("¿Seguro que quieres crear esta solución técnica?");
     if (!isConfirmed) return;
 
     try {
@@ -35,17 +35,17 @@ const SearchSolutionsNew = () => {
 
       if (!response.ok) {
         const error = await response.json();
-        toast.error(`Error al eliminar la solución (json): ${error.message || response.statusText}`);
+        notify('error', `Error al eliminar la solución (json): ${error.message || response.statusText}`);
         console.error("Error al eliminar la solución (json):", error);
         return;
         /* throw new Error(`Error ${response.status}: ${response.statusText}`); */
       }
 
-      toast.success("Solución creada correctamente");
+      notify('success', "Solución creada correctamente");
       navigate('/searchSolutions');
     } catch (error) {
       console.error("Error al crear la solución:", error);
-      toast.error("Hubo un error al crear la solución");
+      notify('error', "Hubo un error al crear la solución");
     }
   };
 

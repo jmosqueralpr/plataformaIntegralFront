@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { FiAlertCircle, FiArrowLeft, FiCheckCircle, FiMessageSquare, FiSearch, FiSend, FiUsers } from 'react-icons/fi';
 import { Link } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { notify, confirmAction } from '../utils/swal';
 import config from '../config';
 import '../styles/telegramMessages.css';
 
@@ -101,7 +101,7 @@ const TelegramMessages = () => {
     const audienceDescription = audience === 'all'
       ? `todos los ${selectedCount} usuarios con Telegram vinculado`
       : `${selectedCount} ${selectedCount === 1 ? 'usuario seleccionado' : 'usuarios seleccionados'}`;
-    if (!window.confirm(`¿Querés enviar este mensaje a ${audienceDescription}?`)) return;
+    if (!(await confirmAction(`¿Querés enviar este mensaje a ${audienceDescription}?`))) return;
 
     setIsSending(true);
     setSendError('');
@@ -124,12 +124,12 @@ const TelegramMessages = () => {
 
       setSendResult(data);
       if (data.sent > 0 && data.failed === 0) {
-        toast.success(data.message || 'Mensaje enviado correctamente.');
+        notify('success', data.message || 'Mensaje enviado correctamente.');
         setMessage('');
       } else if (data.sent > 0) {
-        toast.warning(data.message || 'El mensaje se envió parcialmente.');
+        notify('warning', data.message || 'El mensaje se envió parcialmente.');
       } else {
-        toast.error(data.message || 'No se pudo entregar el mensaje.');
+        notify('error', data.message || 'No se pudo entregar el mensaje.');
       }
     } catch (error) {
       setSendError(error.message || 'No se pudo enviar el mensaje.');

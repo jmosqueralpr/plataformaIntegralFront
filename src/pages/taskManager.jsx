@@ -3,7 +3,18 @@ import TaskCard from '../components/TaskCard';
 import '../styles/taskManager.css';
 import AuthContext from '../context/authContext';
 import config from '../../src/config';
-import { toast } from 'react-toastify';
+import Swal from 'sweetalert2';
+
+const notify = (icon, title) =>
+  Swal.fire({
+    toast: true,
+    position: 'top-end',
+    icon,
+    title,
+    showConfirmButton: false,
+    timer: 3000,
+    timerProgressBar: true,
+  });
 
 const priorityRank = {
   Urgente: 4,
@@ -58,7 +69,7 @@ const TaskManager = () => {
       const data = await response.json();
       setAssignedUsers(data);
     } catch (error) {
-      toast.error('No se pudieron cargar los usuarios asignables');
+      notify('error', 'No se pudieron cargar los usuarios asignables');
       console.error('Error en la búsqueda de usuarios:', error);
     }
   };
@@ -80,7 +91,7 @@ const TaskManager = () => {
       const data = await response.json();
       setResults(data || []);
     } catch (error) {
-      toast.error('No se pudieron cargar las tareas');
+      notify('error', 'No se pudieron cargar las tareas');
       console.error('Error al buscar tareas:', error);
     } finally {
       setLoading(false);
@@ -182,7 +193,7 @@ const TaskManager = () => {
     if (!value) return;
 
     if (!assignedUsers.includes(value)) {
-      toast.warning('Ese usuario no está disponible para asignar');
+      notify('warning', 'Ese usuario no está disponible para asignar');
       input.value = '';
       return;
     }
@@ -201,7 +212,7 @@ const TaskManager = () => {
 
   const createTask = async () => {
     if (!selectedTask.title?.trim() || !selectedTask.description?.trim()) {
-      toast.warning('Completá el título y la descripción antes de guardar.');
+      notify('warning', 'Completá el título y la descripción antes de guardar.');
       return;
     }
 
@@ -233,55 +244,27 @@ const TaskManager = () => {
       const newTask = await response.json();
       setResults((prevResults) => [newTask, ...prevResults]);
       closeModal();
-      toast.success('Tarea creada correctamente');
+      notify('success', 'Tarea creada correctamente');
     } catch (error) {
-      toast.error('No se pudo crear la tarea');
+      notify('error', 'No se pudo crear la tarea');
       console.error('Error al crear la tarea:', error);
     }
   };
 
   const confirmAction = (message) =>
-    new Promise((resolve) => {
-      toast(
-        ({ closeToast }) => (
-          <div>
-            <p style={{ marginBottom: 'var(--space-3, 12px)' }}>{message}</p>
-            <div style={{ display: 'flex', gap: 'var(--space-2, 8px)', justifyContent: 'flex-end' }}>
-              <button
-                type="button"
-                className="save-button secondary"
-                onClick={() => {
-                  closeToast();
-                  resolve(false);
-                }}
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                className="delete-button"
-                onClick={() => {
-                  closeToast();
-                  resolve(true);
-                }}
-              >
-                Confirmar
-              </button>
-            </div>
-          </div>
-        ),
-        {
-          autoClose: false,
-          closeOnClick: false,
-          closeButton: false,
-          draggable: false,
-        }
-      );
-    });
+    Swal.fire({
+      title: message,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Confirmar',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#dc2626',
+      cancelButtonColor: '#6b7280',
+    }).then((result) => result.isConfirmed);
 
   const updateTask = async () => {
     if (!selectedTask || !selectedTask._id) {
-      toast.error('No hay una tarea válida para actualizar.');
+      notify('error', 'No hay una tarea válida para actualizar.');
       return;
     }
 
@@ -322,9 +305,9 @@ const TaskManager = () => {
         prevResults.map((task) => (task._id === updatedTask._id ? updatedTask : task))
       );
       closeModal();
-      toast.success('Tarea actualizada correctamente');
+      notify('success', 'Tarea actualizada correctamente');
     } catch (error) {
-      toast.error('No se pudo actualizar la tarea');
+      notify('error', 'No se pudo actualizar la tarea');
       console.error('Error al actualizar la tarea:', error);
     }
   };
@@ -349,9 +332,9 @@ const TaskManager = () => {
 
       setResults((prevResults) => prevResults.filter((task) => task._id !== taskId));
       closeModal();
-      toast.success('Tarea eliminada');
+      notify('success', 'Tarea eliminada');
     } catch (error) {
-      toast.error('No se pudo eliminar la tarea');
+      notify('error', 'No se pudo eliminar la tarea');
       console.error('Error al eliminar la tarea:', error);
     }
   };
@@ -391,9 +374,9 @@ const TaskManager = () => {
       setResults((prevResults) =>
         prevResults.map((item) => (item._id === updatedTask._id ? updatedTask : item))
       );
-      toast.success(`Estado actualizado a ${nextStatus}`);
+      notify('success', `Estado actualizado a ${nextStatus}`);
     } catch (error) {
-      toast.error('No se pudo cambiar el estado');
+      notify('error', 'No se pudo cambiar el estado');
       console.error('Error al cambiar el estado:', error);
     }
   };

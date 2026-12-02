@@ -7,8 +7,6 @@ import { AuthProvider } from './context/authContext'; //El contexto para usuario
 import RouteChangeListener from './components/routeChangeListener';
 import ScrollToTop from './components/scrollToTop';
 import ProtectedRoute from './components/ProtectedRoute';
-import 'react-toastify/dist/ReactToastify.css';
-import { ToastContainer } from 'react-toastify';
 
 //PAGES
 import Login from './pages/login';
@@ -101,7 +99,6 @@ const App = () => {
         <AppLayout />
         <ScrollToTop />
       </Router>
-      <ToastContainer position="bottom-center" autoClose={8000} />
     </AuthProvider>
   );
 };

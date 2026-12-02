@@ -5,7 +5,7 @@ import BaseInfoCard from '../components/baseAIS/baseInfoCard';
 import CampaignSummary from '../components/baseAIS/campaignSummary';
 import AuthContext from '../context/authContext';
 import config from '../config';
-import { toast } from 'react-toastify';
+import { notify, confirmAction } from '../utils/swal';
 
 const formatEventDate = (value) => {
   if (!value) return 'Sin fecha';
@@ -118,17 +118,17 @@ const BaseAIS = () => {
 
   const createOrUpdateEvent = async () => {
     if (!baseId) {
-      toast.error('No se pudo identificar la base');
+      notify('error', 'No se pudo identificar la base');
       return;
     }
 
     if (!eventForm.titulo_evento.trim()) {
-      toast.warning('El título del evento es obligatorio');
+      notify('warning', 'El título del evento es obligatorio');
       return;
     }
 
     if (!eventForm.fecha_evento) {
-      toast.warning('La fecha del evento es obligatoria');
+      notify('warning', 'La fecha del evento es obligatoria');
       return;
     }
 
@@ -168,18 +168,18 @@ const BaseAIS = () => {
         ? 'Evento actualizado correctamente'
         : 'Evento creado correctamente';
 
-      toast.success(message);
+      notify('success', message);
       setEventModalOpen(false);
       resetEventForm();
       fetchEvents();
     } catch (error) {
       console.error(error);
-      toast.error(error.message || 'No se pudo guardar el evento');
+      notify('error', error.message || 'No se pudo guardar el evento');
     }
   };
 
   const deleteEvent = async (eventId) => {
-    const confirmed = window.confirm('¿Seguro que querés eliminar este evento?');
+    const confirmed = await confirmAction('¿Seguro que querés eliminar este evento?');
     if (!confirmed) return;
 
     try {
@@ -196,10 +196,10 @@ const BaseAIS = () => {
       }
 
       setEvents((prev) => prev.filter((event) => event._id !== eventId));
-      toast.success('Evento eliminado');
+      notify('success', 'Evento eliminado');
     } catch (error) {
       console.error(error);
-      toast.error(error.message || 'No se pudo eliminar el evento');
+      notify('error', error.message || 'No se pudo eliminar el evento');
     }
   };
 
@@ -228,7 +228,7 @@ const BaseAIS = () => {
       setEvents(sorted);
     } catch (error) {
       console.error(error);
-      toast.error('No se pudo cargar el historial de eventos');
+      notify('error', 'No se pudo cargar el historial de eventos');
     }
   };
 
@@ -257,7 +257,7 @@ const BaseAIS = () => {
         setBase(data);
       } catch (error) {
         console.error(error);
-        toast.error('No se pudo cargar la base AIS');
+        notify('error', 'No se pudo cargar la base AIS');
       }
     };
 
@@ -302,7 +302,7 @@ const BaseAIS = () => {
         }
       } catch (error) {
         console.error(error);
-        toast.error('No se pudo cargar la base AIS');
+        notify('error', 'No se pudo cargar la base AIS');
       }
     };
 
@@ -334,45 +334,24 @@ const BaseAIS = () => {
     const savedBase = await response.json();
     setBase(savedBase);
 
-    toast.success('Base actualizada correctamente');
+    notify('success', 'Base actualizada correctamente');
   } catch (error) {
     console.error(error);
-    toast.error('No se pudieron guardar los cambios');
+    notify('error', 'No se pudieron guardar los cambios');
   }
 };
 
 
-  const handleSaveBase = (updatedBase) => {
-  toast(
-    ({ closeToast }) => (
-      <div>
-        <p style={{ marginBottom: 8 }}>
-          ¿Querés guardar los cambios de la base?
-        </p>
+  const handleSaveBase = async (updatedBase) => {
+    const confirmed = await confirmAction('¿Querés guardar los cambios de la base?', {
+      confirmButtonText: 'Guardar',
+      confirmButtonColor: '#16a34a',
+    });
 
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button
-            className="ais-btn-small green"
-            onClick={() => {
-              closeToast();
-              confirmSaveBase(updatedBase);
-            }}
-          >
-            Guardar
-          </button>
-
-          <button
-            className="ais-btn-small"
-            onClick={closeToast}
-          >
-            Cancelar
-          </button>
-        </div>
-      </div>
-    ),
-    { autoClose: false }
-  );
-};
+    if (confirmed) {
+      confirmSaveBase(updatedBase);
+    }
+  };
 
 
   /* Actualizar campaña */
@@ -404,10 +383,10 @@ const BaseAIS = () => {
           )
         );
 
-        toast.success(`Campaña ${savedCampaign.anio} actualizada`);
+        notify('success', `Campaña ${savedCampaign.anio} actualizada`);
       } catch (error) {
         console.error(error);
-        toast.error('No se pudo guardar la campaña');
+        notify('error', 'No se pudo guardar la campaña');
       }
     };
 
@@ -439,10 +418,10 @@ const BaseAIS = () => {
         setCampaigns(prev => [...prev, createdCampaign]);
         setNewYear('');
 
-        toast.success('Campaña creada');
+        notify('success', 'Campaña creada');
       } catch (error) {
         console.error(error);
-        toast.error('No se pudo crear la campaña');
+        notify('error', 'No se pudo crear la campaña');
       }
     };
 
@@ -463,10 +442,10 @@ const BaseAIS = () => {
         }
 
         setCampaigns(prev => prev.filter(c => c._id !== campaignId));
-        toast.success('Campaña eliminada');
+        notify('success', 'Campaña eliminada');
       } catch (error) {
         console.error(error);
-        toast.error('No se pudo eliminar la campaña');
+        notify('error', 'No se pudo eliminar la campaña');
       }
     };
 
@@ -476,17 +455,17 @@ const BaseAIS = () => {
       const maxYear = currentYear + 1;
 
       if (!newYear) {
-        toast.warning('Ingresá un año');
+        notify('warning', 'Ingresá un año');
         return;
       }
 
       if (!Number.isInteger(year)) {
-        toast.error('El año debe ser un número entero');
+        notify('error', 'El año debe ser un número entero');
         return;
       }
 
       if (year < 2010 || year > maxYear) {
-        toast.error(
+        notify('error', 
           `El año debe estar entre 2010 y ${maxYear}`
         );
         return;
@@ -495,40 +474,21 @@ const BaseAIS = () => {
       // 🚫 evitar duplicados en frontend (opcional pero recomendable)
       const exists = campaigns.some(c => c.anio === year);
       if (exists) {
-        toast.warning(`La campaña ${year} ya existe`);
+        notify('warning', `La campaña ${year} ya existe`);
         return;
       }
 
-      toast(
-        ({ closeToast }) => (
-          <div>
-            <p style={{ marginBottom: 8 }}>
-              ¿Querés crear la campaña <b>{year}</b>?
-            </p>
-            <p style={{ fontSize: 12, opacity: 0.8 }}>
-              ⚠️ Solo un administrador podrá eliminarla.
-            </p>
-            <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-              <button
-                className="ais-btn-small green"
-                onClick={() => {
-                  closeToast();
-                  confirmAddCampaign();
-                }}
-              >
-                Crear
-              </button>
-              <button
-                className="ais-btn-small"
-                onClick={closeToast}
-              >
-                Cancelar
-              </button>
-            </div>
-          </div>
-        ),
-        { autoClose: false }
-      );
+      const confirmed = await confirmAction('', {
+        html: `
+          <p style="margin-bottom: 8px;">¿Querés crear la campaña <b>${year}</b>?</p>
+          <p style="font-size: 12px; opacity: 0.8;">⚠️ Solo un administrador podrá eliminarla.</p>`,
+        confirmButtonText: 'Crear',
+        confirmButtonColor: '#16a34a',
+      });
+
+      if (confirmed) {
+        confirmAddCampaign();
+      }
     };
 
 

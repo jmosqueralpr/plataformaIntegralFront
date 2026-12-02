@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { toast } from 'react-toastify';
+import { confirmAction } from '../../utils/swal';
 
 const formatCampaignYearLabel = (year) => {
   const shortYear = String(year).slice(-2);
@@ -148,35 +148,20 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
     if (onSave) onSave(buildPayload());
   };
 
-  const confirmToggleEnviado = (nextValue) => {
-    toast(
-      ({ closeToast }) => (
-        <div>
-          <p style={{ marginBottom: 8 }}>
-            {nextValue
-              ? '¿Seguro que querés marcar esta campaña como enviada?'
-              : '¿Seguro que querés desmarcar esta campaña como enviada?'}
-          </p>
-
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button
-              className="ais-btn-small green"
-              onClick={() => {
-                closeToast();
-                handleChange('enviado', nextValue);
-              }}
-            >
-              {nextValue ? 'Marcar como enviado' : 'Desmarcar'}
-            </button>
-
-            <button className="ais-btn-small" onClick={closeToast}>
-              Cancelar
-            </button>
-          </div>
-        </div>
-      ),
-      { autoClose: false }
+  const confirmToggleEnviado = async (nextValue) => {
+    const confirmed = await confirmAction(
+      nextValue
+        ? '¿Seguro que querés marcar esta campaña como enviada?'
+        : '¿Seguro que querés desmarcar esta campaña como enviada?',
+      {
+        confirmButtonText: nextValue ? 'Marcar como enviado' : 'Desmarcar',
+        confirmButtonColor: '#16a34a',
+      }
     );
+
+    if (confirmed) {
+      handleChange('enviado', nextValue);
+    }
   };
 
   return (
@@ -322,38 +307,22 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
           {onDelete && (
             <button
               className="ais-btn-primary campaign-delete-button"
-              onClick={() => {
-                toast(
-                  ({ closeToast }) => (
-                    <div>
-                      <p style={{ marginBottom: 8 }}>
-                        <strong>¿Eliminar campaña {formatCampaignYearLabel(campaign.anio)}?</strong>
-                      </p>
-                      <p style={{ fontSize: 13, opacity: 0.85, marginBottom: 12 }}>
-                        ⚠️ Se perderán <strong>todos los datos</strong> de esta campaña:
-                        tareas, elementos a enviar, tareas ejecutadas/pendientes y contactos.
-                      </p>
-                      <p style={{ fontSize: 12, opacity: 0.7 }}>
-                        Esta acción <strong>no se puede deshacer</strong>.
-                      </p>
-                      <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                        <button
-                          className="ais-btn-small red"
-                          onClick={() => {
-                            closeToast();
-                            onDelete(campaign._id);
-                          }}
-                        >
-                          Eliminar
-                        </button>
-                        <button className="ais-btn-small" onClick={closeToast}>
-                          Cancelar
-                        </button>
-                      </div>
-                    </div>
-                  ),
-                  { autoClose: false }
-                );
+              onClick={async () => {
+                const confirmed = await confirmAction('', {
+                  html: `
+                    <p style="margin-bottom: 8px;"><strong>¿Eliminar campaña ${formatCampaignYearLabel(campaign.anio)}?</strong></p>
+                    <p style="font-size: 13px; opacity: 0.85; margin-bottom: 12px;">
+                      ⚠️ Se perderán <strong>todos los datos</strong> de esta campaña:
+                      tareas, elementos a enviar, tareas ejecutadas/pendientes y contactos.
+                    </p>
+                    <p style="font-size: 12px; opacity: 0.7;">
+                      Esta acción <strong>no se puede deshacer</strong>.
+                    </p>`,
+                  confirmButtonText: 'Eliminar',
+                });
+                if (confirmed) {
+                  onDelete(campaign._id);
+                }
               }}
             >
               Eliminar campaña

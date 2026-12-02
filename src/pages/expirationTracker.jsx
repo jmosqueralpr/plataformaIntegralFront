@@ -3,7 +3,7 @@ import ExpirationCard from '../components/ExpirationCard';
 import '../styles/expirationTracker.css';
 import AuthContext from '../context/authContext';
 import config from '../../src/config';
-import { toast } from 'react-toastify';
+import { notify, confirmAction } from '../utils/swal';
 import * as XLSX from 'xlsx';
 import { FiFile } from 'react-icons/fi';
 
@@ -79,7 +79,7 @@ const ExpirationTracker = () => {
       setItems(data || []);
     } catch (error) {
       console.error('Error al obtener vencimientos:', error);
-      toast.error('No se pudieron cargar los vencimientos.');
+      notify('error', 'No se pudieron cargar los vencimientos.');
     } finally {
       setLoading(false);
     }
@@ -212,12 +212,12 @@ const ExpirationTracker = () => {
 
   const submitExpiration = async () => {
     if (!selectedItem?.title?.trim()) {
-      toast.error('Ingresá un título para el vencimiento.');
+      notify('error', 'Ingresá un título para el vencimiento.');
       return;
     }
 
     if (!selectedItem.expirationDate) {
-      toast.error('La fecha de vencimiento es obligatoria.');
+      notify('error', 'La fecha de vencimiento es obligatoria.');
       return;
     }
 
@@ -254,7 +254,7 @@ const ExpirationTracker = () => {
 
         const updatedItem = await response.json();
         setItems((prev) => prev.map((item) => (item._id === updatedItem._id ? updatedItem : item)));
-        toast.success('Vencimiento actualizado correctamente.');
+        notify('success', 'Vencimiento actualizado correctamente.');
       } else {
         const response = await fetch(`${config.baseURL}/api/expiration`, {
           method: 'POST',
@@ -270,19 +270,19 @@ const ExpirationTracker = () => {
 
         const createdItem = await response.json();
         setItems((prev) => [createdItem, ...prev]);
-        toast.success('Vencimiento creado correctamente.');
+        notify('success', 'Vencimiento creado correctamente.');
       }
 
       setOriginalItem(null);
       handleCloseModal();
     } catch (error) {
       console.error('Error al guardar vencimiento:', error);
-      toast.error(error.message || 'No se pudo guardar el vencimiento.');
+      notify('error', error.message || 'No se pudo guardar el vencimiento.');
     }
   };
 
   const deleteExpiration = async (id) => {
-    if (!window.confirm('¿Seguro que querés eliminar este vencimiento?')) return;
+    if (!(await confirmAction('¿Seguro que querés eliminar este vencimiento?'))) return;
 
     try {
       const response = await fetch(`${config.baseURL}/api/expiration/${id}`, {
@@ -297,10 +297,10 @@ const ExpirationTracker = () => {
 
       setItems((prev) => prev.filter((item) => item._id !== id));
       handleCloseModal();
-      toast.info('Vencimiento eliminado.');
+      notify('info', 'Vencimiento eliminado.');
     } catch (error) {
       console.error('Error al eliminar vencimiento:', error);
-      toast.error(error.message || 'No se pudo eliminar el vencimiento.');
+      notify('error', error.message || 'No se pudo eliminar el vencimiento.');
     }
   };
 
@@ -469,7 +469,7 @@ ws["!cols"] = [
 
     XLSX.writeFile(wb, "vencimientos.xlsx");
     setShowExportDialog(false);
-    toast.success("Excel de vencimientos generado correctamente.");
+    notify('success', "Excel de vencimientos generado correctamente.");
   };
 
 

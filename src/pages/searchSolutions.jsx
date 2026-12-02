@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import '../styles/searchSolutions.css';
 import config from '../../src/config';
-import { toast } from 'react-toastify';
+import { notify, confirmAction } from '../utils/swal';
 
 const SearchSolutions = () => {
   const [query, setQuery] = useState('');
@@ -20,7 +20,7 @@ const SearchSolutions = () => {
   const handleSearch = async (e) => {
     e.preventDefault();
     if (!query.trim()) {
-      toast.info('Ingresá un término para buscar una solución.');
+      notify('info', 'Ingresá un término para buscar una solución.');
       return;
     }
 
@@ -40,11 +40,11 @@ const SearchSolutions = () => {
       setSelectedResult(null);
 
       if (!data || data.length === 0) {
-        toast.info('No hay resultados para esa búsqueda.');
+        notify('info', 'No hay resultados para esa búsqueda.');
       }
     } catch (error) {
       console.error('Error en la búsqueda:', error);
-      toast.error('No se pudo realizar la búsqueda.');
+      notify('error', 'No se pudo realizar la búsqueda.');
     }
   };
 
@@ -69,7 +69,7 @@ const SearchSolutions = () => {
       notes: selectedResult.notes,
     };
 
-    const isConfirmed = window.confirm('¿Seguro que querés actualizar esta solución técnica?');
+    const isConfirmed = await confirmAction('¿Seguro que querés actualizar esta solución técnica?');
     if (!isConfirmed) return;
 
     try {
@@ -88,21 +88,21 @@ const SearchSolutions = () => {
       const data = await response.json();
       setSelectedResult(data.solution);
       setResults((prev) => prev.map((item) => (item._id === data.solution._id ? data.solution : item)));
-      toast.success('Solución actualizada correctamente');
+      notify('success', 'Solución actualizada correctamente');
     } catch (error) {
       console.error('Error actualizando la solución:', error);
-      toast.error(error.message || 'Hubo un error al actualizar la solución');
+      notify('error', error.message || 'Hubo un error al actualizar la solución');
     }
   };
 
   const handleSwapWithPreviousVersion = async () => {
     if (!selectedResult?.previousVersions || selectedResult.previousVersions.length === 0) {
-      toast.info('No hay versiones anteriores disponibles.');
+      notify('info', 'No hay versiones anteriores disponibles.');
       return;
     }
 
     const previousVersion = selectedResult.previousVersions[0];
-    const isConfirmed = window.confirm('¿Querés restaurar la versión anterior de esta solución?');
+    const isConfirmed = await confirmAction('¿Querés restaurar la versión anterior de esta solución?');
     if (!isConfirmed) return;
 
     const updatedSolution = {
@@ -130,17 +130,17 @@ const SearchSolutions = () => {
       const data = await response.json();
       setSelectedResult(data.solution);
       setResults((prev) => prev.map((item) => (item._id === data.solution._id ? data.solution : item)));
-      toast.success('Se restauró la versión anterior correctamente.');
+      notify('success', 'Se restauró la versión anterior correctamente.');
     } catch (error) {
       console.error('Error intercambiando el contenido:', error);
-      toast.error(error.message || 'Hubo un error al restaurar la versión.');
+      notify('error', error.message || 'Hubo un error al restaurar la versión.');
     }
   };
 
   const handleDeleteSolution = async () => {
     if (!selectedResult?._id) return;
 
-    const isConfirmed = window.confirm('⚠️ Esta solución se borrará permanentemente. ¿Continuás?');
+    const isConfirmed = await confirmAction('⚠️ Esta solución se borrará permanentemente. ¿Continuás?');
     if (!isConfirmed) return;
 
     try {
@@ -157,10 +157,10 @@ const SearchSolutions = () => {
       const updatedResults = results.filter((r) => r._id !== selectedResult._id);
       setResults(updatedResults);
       setSelectedResult(null);
-      toast.success('Solución eliminada correctamente');
+      notify('success', 'Solución eliminada correctamente');
     } catch (error) {
       console.error('Error al eliminar la solución:', error);
-      toast.error(error.message || 'Hubo un error al eliminar la solución');
+      notify('error', error.message || 'Hubo un error al eliminar la solución');
     }
   };
 

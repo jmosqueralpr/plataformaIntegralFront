@@ -5,7 +5,7 @@ import { FiActivity, FiCheckSquare, FiCompass, FiLink, FiLock, FiShield } from '
 import AuthContext from '../context/authContext';
 import '../styles/login.css';
 import config from '../../src/config';
-import { toast } from 'react-toastify';
+import { notify, confirmAction } from '../utils/swal';
 
 
 const Login = () => {
@@ -28,7 +28,7 @@ const Login = () => {
       });
 
       if (!response.ok) {
-        toast.error('Usuario o contraseña incorrectos');
+        notify('error', 'Usuario o contraseña incorrectos');
         return;
       }
 
@@ -39,7 +39,7 @@ const Login = () => {
 
       navigate('/dashboard');
     } catch {
-      toast.error('No se pudo conectar con el servicio de inicio de sesión.');
+      notify('error', 'No se pudo conectar con el servicio de inicio de sesión.');
     } finally {
       setLoadingMode('');
     }
@@ -58,7 +58,7 @@ const Login = () => {
       });
 
       if (!response.ok) {
-        toast.error('No está habilitado el acceso de invitado.');
+        notify('error', 'No está habilitado el acceso de invitado.');
         return;
       }
 
@@ -69,7 +69,7 @@ const Login = () => {
 
       navigate('/dashboard');
     } catch {
-      toast.error('No se pudo conectar con el servicio de inicio de sesión.');
+      notify('error', 'No se pudo conectar con el servicio de inicio de sesión.');
     } finally {
       setLoadingMode('');
     }
