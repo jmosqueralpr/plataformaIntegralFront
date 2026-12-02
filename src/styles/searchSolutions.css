@@ -469,11 +469,8 @@
     justify-content: stretch;
   }
 
-  .secondary-btn,
-  .danger-btn,
-  .primary-btn,
-  .ghost-btn,
-  .search-button {
+  .detail-actions .btn,
+  .solutions-search-form .btn {
     width: 100%;
   }
 }

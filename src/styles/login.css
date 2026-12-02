@@ -314,18 +314,25 @@
     opacity var(--transition-fast);
 }
 
-/* En JSX: class="btn btn-primary btn-lg" */
+/* En JSX: class="btn btn-elevated btn-elevated-primary" */
 .login-submit-button {
   margin-top: var(--space-2);
   color: white;
-  background: linear-gradient(110deg, var(--color-brand-600), var(--color-brand-500));
-  box-shadow: var(--shadow-brand-sm);
+  background: linear-gradient(135deg, var(--color-info) 0%, var(--color-brand-500) 100%);
+  box-shadow: var(--shadow-brand-md);
   border: none;
+  border-radius: var(--radius-xl);
+  transition:
+    transform var(--transition-base),
+    filter var(--transition-base),
+    box-shadow var(--transition-base);
 }
 
 .login-submit-button:hover:not(:disabled) {
+  filter: brightness(1.08);
   transform: translateY(-1px);
-  background: linear-gradient(110deg, var(--color-brand-500), var(--color-brand-400));
+  background: linear-gradient(135deg, var(--color-info) 0%, var(--color-brand-500) 100%);
+  box-shadow: 0 11px 26px var(--color-brand-glow);
 }
 
 /* En JSX: class="btn btn-secondary btn-lg" */

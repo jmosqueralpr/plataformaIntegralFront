@@ -172,7 +172,7 @@ const SearchSolutions = () => {
           <h1 className="expiration-title-header">Soluciones técnicas</h1>
         </div>
 
-        <button className="btn btn-primary btn-lg" onClick={() => navigate('/searchSolutionsNew')}>
+        <button className="btn btn-elevated btn-elevated-primary btn-lg" onClick={() => navigate('/searchSolutionsNew')}>
           + Nueva solución
         </button>
       </header>
@@ -235,7 +235,7 @@ const SearchSolutions = () => {
             </select>
           </div>
 
-          <button type="submit" className="search-button">Buscar</button>
+          <button type="submit" className="btn btn-elevated btn-elevated-primary">Buscar</button>
         </form>
       </section>
 
@@ -336,11 +336,11 @@ const SearchSolutions = () => {
               </label>
 
               <div className="detail-actions">
-                <button className="secondary-btn" onClick={() => setSelectedResult(null)}>Cerrar</button>
-                <button className="danger-btn" onClick={handleDeleteSolution}>Eliminar</button>
-                <button className="primary-btn" onClick={handleUpdateSolution}>Guardar cambios</button>
+                <button className="btn btn-elevated btn-elevated-secondary" onClick={() => setSelectedResult(null)}>Cerrar</button>
+                <button className="btn btn-elevated btn-elevated-danger" onClick={handleDeleteSolution}>Eliminar</button>
+                <button className="btn btn-elevated btn-elevated-success" onClick={handleUpdateSolution}>Guardar cambios</button>
                 {selectedResult.previousVersions?.length > 0 && (
-                  <button className="ghost-btn" onClick={handleSwapWithPreviousVersion}>Restaurar versión anterior</button>
+                  <button className="btn btn-elevated btn-elevated-primary" onClick={handleSwapWithPreviousVersion}>Restaurar versión anterior</button>
                 )}
               </div>
             </>
