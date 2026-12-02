@@ -11,6 +11,7 @@ import {
   FiLink,
   FiCheckSquare,
   FiClock,
+  FiTool,
 } from 'react-icons/fi';
 import config from '../../src/config';
 
@@ -29,6 +30,26 @@ const Dashboard = () => {
   const [showFloating, setShowFloating] = useState(false);
   const [urgentExpiration, setUrgentExpiration] = useState(null);
   const [isVencido, setIsVencido] = useState(false);
+  const [currentRole, setCurrentRole] = useState(null);
+
+  useEffect(() => {
+    const loadRole = async () => {
+      try {
+        const res = await fetch(`${config.baseURL}/api/profile`, {
+          method: 'GET',
+          credentials: 'include',
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setCurrentRole(data.role || null);
+        }
+      } catch (error) {
+        console.error('Error al cargar el rol del usuario:', error);
+      }
+    };
+
+    loadRole();
+  }, []);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -200,6 +221,14 @@ const Dashboard = () => {
           link="ExpirationTracker"
           text="Gestionar vencimientos y avisos por Telegram."
         />
+        {String(currentRole || '').toLowerCase().replace(/[_\s]+/g, '') === 'superadmin' && (
+          <DashboardCard
+            icon={FiTool}
+            title="Página de prueba"
+            link="paginaPrueba"
+            text="Página exclusiva para super administradores."
+          />
+        )}
       </main>
 
       {/* Aviso flotante inferior derecho (una vez por sesión) */}

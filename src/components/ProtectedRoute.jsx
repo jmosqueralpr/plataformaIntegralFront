@@ -9,10 +9,11 @@ import config from '../config';
  * 2. Que el usuario tenga isActive = true
  * 3. Que el usuario tenga acceso a la página específica (pageAccess)
  */
-const ProtectedRoute = ({ element, pageKey }) => {
+const ProtectedRoute = ({ element, pageKey, allowedRoles }) => {
   const { isAuthenticated, authUser } = useContext(AuthContext);
   const [pageAccess, setPageAccess] = useState({});
   const [isActive, setIsActive] = useState(true);
+  const [role, setRole] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -32,6 +33,7 @@ const ProtectedRoute = ({ element, pageKey }) => {
           const data = await response.json();
           setPageAccess(data.pageAccess || {});
           setIsActive(data.isActive !== false);
+          setRole(data.role || null);
         } else {
           setPageAccess({});
           setIsActive(false);
@@ -67,6 +69,24 @@ const ProtectedRoute = ({ element, pageKey }) => {
         <p>Contactá al soporte para solicitar la reactivación.</p>
       </div>
     );
+  }
+
+  // Si la ruta requiere roles específicos y el usuario no los cumple, denegar acceso
+  if (Array.isArray(allowedRoles) && allowedRoles.length > 0) {
+    const normalizedRole = String(role || '').toLowerCase().replace(/[_\s]+/g, '');
+    const allowed = allowedRoles.some(
+      (r) => String(r || '').toLowerCase().replace(/[_\s]+/g, '') === normalizedRole
+    );
+
+    if (!allowed) {
+      return (
+        <div style={{ padding: '40px', textAlign: 'center' }}>
+          <h2>Acceso denegado</h2>
+          <p>Esta página está restringida y no tenés permisos para verla.</p>
+          <p>Contactá al administrador para solicitar acceso.</p>
+        </div>
+      );
+    }
   }
 
   // Si no hay pageKey (ruta pública), permitir acceso

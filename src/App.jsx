@@ -31,6 +31,7 @@ import DropboxBackup from './pages/enlaces/dropboxBackup';
 import DashboardBaseAIS from './pages/dashboardBaseAIS';
 import BaseAIS from './pages/baseAIS';
 import UserManagement from './pages/userManagement';
+import PaginaPrueba from './pages/paginaPrueba';
 
 const AisLive = lazy(() => import('./pages/herramientasAIS/aisLive'));
 
@@ -54,6 +55,7 @@ const AppLayout = () => {
             <Route path="/telegramMessages" element={<ProtectedRoute pageKey="telegramMessages" element={<TelegramMessages />} />} />
             <Route path="/configuration" element={<ProtectedRoute element={<Configuration />} />} />
             <Route path="/userManagement" element={<ProtectedRoute element={<UserManagement />} />} />
+            <Route path="/paginaPrueba" element={<ProtectedRoute allowedRoles={['superAdmin']} pageKey="paginaPrueba" element={<PaginaPrueba />} />} />
 
             <Route path="/gestorDeContraseñas" element={<ProtectedRoute element={<GestorDeContraseñas />} />} />
 
