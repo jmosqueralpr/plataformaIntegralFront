@@ -997,9 +997,7 @@
     flex-direction: column-reverse;
   }
 
-  .expiration-modal-footer .primary-btn,
-  .expiration-modal-footer .secondary-btn,
-  .expiration-modal-footer .danger-btn {
+  .expiration-modal-footer .btn {
     width: 100%;
   }
 }

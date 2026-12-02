@@ -481,7 +481,7 @@ ws["!cols"] = [
           <h1 className="expiration-title-header">Vencimientos</h1>
         </div>
 
-        <button className="btn btn-primary btn-lg" onClick={() => openModal()}>
+        <button className="btn btn-elevated btn-elevated-primary btn-lg" onClick={() => openModal()}>
           + Nuevo vencimiento
         </button>
       </div>
@@ -533,7 +533,7 @@ ws["!cols"] = [
           </label>
         </div>
 
-        <button className="secondary-btn" onClick={() => { setExportType('todos'); setExportDateFrom(''); setExportDateTo(''); setShowExportDialog(true); }}>
+        <button className="btn btn-elevated btn-elevated-secondary" onClick={() => { setExportType('todos'); setExportDateFrom(''); setExportDateTo(''); setShowExportDialog(true); }}>
           <FiFile size={16} /> Exportar a Excel
         </button>
       </div>
@@ -713,13 +713,13 @@ ws["!cols"] = [
             </div>
 
             <div className="expiration-modal-footer">
-              <button className="secondary-btn" onClick={handleCloseModal}>Cancelar</button>
+              <button className="btn btn-elevated btn-elevated-secondary" onClick={handleCloseModal}>Cancelar</button>
               {selectedItem._id && (
-                <button className="danger-btn" onClick={() => deleteExpiration(selectedItem._id)}>
+                <button className="btn btn-elevated btn-elevated-danger" onClick={() => deleteExpiration(selectedItem._id)}>
                   Eliminar
                 </button>
               )}
-              <button className="primary-btn" onClick={submitExpiration}>
+              <button className="btn btn-elevated btn-elevated-success" onClick={submitExpiration}>
                 {selectedItem._id ? 'Guardar cambios' : 'Crear vencimiento'}
               </button>
             </div>
@@ -741,9 +741,9 @@ ws["!cols"] = [
               </p>
             </div>
             <div className="expiration-modal-footer">
-              <button className="secondary-btn" onClick={() => { setShowUnsavedDialog(false); }}>Seguir editando</button>
-              <button className="secondary-btn" onClick={() => { setShowUnsavedDialog(false); setSelectedItem(null); setOriginalItem(null); }}>Descartar y salir</button>
-              <button className="primary-btn" onClick={handleSaveAndExit}>Guardar y salir</button>
+              <button className="btn btn-elevated btn-elevated-secondary" onClick={() => { setShowUnsavedDialog(false); }}>Seguir editando</button>
+              <button className="btn btn-elevated btn-elevated-secondary" onClick={() => { setShowUnsavedDialog(false); setSelectedItem(null); setOriginalItem(null); }}>Descartar y salir</button>
+              <button className="btn btn-elevated btn-elevated-success" onClick={handleSaveAndExit}>Guardar y salir</button>
             </div>
           </div>
         </div>
@@ -796,8 +796,8 @@ ws["!cols"] = [
               )}
             </div>
             <div className="expiration-modal-footer">
-              <button className="secondary-btn" onClick={() => setShowExportDialog(false)}>Cancelar</button>
-              <button className="primary-btn" onClick={generateExcelExport}>Exportar</button>
+              <button className="btn btn-elevated btn-elevated-secondary" onClick={() => setShowExportDialog(false)}>Cancelar</button>
+              <button className="btn btn-elevated btn-elevated-primary" onClick={generateExcelExport}>Exportar</button>
             </div>
           </div>
         </div>
