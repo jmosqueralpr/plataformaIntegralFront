@@ -226,8 +226,47 @@ const UserManagement = () => {
     });
   };
 
+  const confirmAction = (message) =>
+    new Promise((resolve) => {
+      toast(
+        ({ closeToast }) => (
+          <div>
+            <p style={{ marginBottom: 'var(--space-3, 12px)' }}>{message}</p>
+            <div style={{ display: 'flex', gap: 'var(--space-2, 8px)', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="save-button secondary"
+                onClick={() => {
+                  closeToast();
+                  resolve(false);
+                }}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="delete-button"
+                onClick={() => {
+                  closeToast();
+                  resolve(true);
+                }}
+              >
+                Eliminar
+              </button>
+            </div>
+          </div>
+        ),
+        {
+          autoClose: false,
+          closeOnClick: false,
+          closeButton: false,
+          draggable: false,
+        }
+      );
+    });
+
   const handleDelete = async (userId, username) => {
-    const confirmed = window.confirm(`¿Seguro que querés eliminar a ${username}?`);
+    const confirmed = await confirmAction(`¿Seguro que querés eliminar a ${username}?`);
     if (!confirmed) return;
 
     setIsDeletingId(userId);
