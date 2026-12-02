@@ -508,31 +508,24 @@ const UserManagement = () => {
 
                 return (
                   <div key={user.id} className={`user-list-item ${isExpanded ? 'expanded' : ''}`}>
-                    <button
-                      type="button"
-                      className="user-list-header"
-                      onClick={() => toggleExpand(user.id)}
-                      aria-expanded={isExpanded}
-                    >
-                      <span className="user-list-username">{user.username}</span>
-                      <span className={`user-list-chevron ${isExpanded ? 'open' : ''}`}>▾</span>
-                    </button>
+                    <div className="user-list-main">
+                      <button
+                        type="button"
+                        className="user-list-header"
+                        onClick={() => toggleExpand(user.id)}
+                        aria-expanded={isExpanded}
+                      >
+                        <span className="user-list-username">{user.username}</span>
+                        <span className={`user-list-chevron ${isExpanded ? 'open' : ''}`}>▾</span>
+                      </button>
 
-                    {isExpanded && (
-                      <div className="user-list-detail">
-                        <div className="user-main-info">
-                          <span>{user.email}</span>
-                          <span>{user.phone || 'Sin teléfono'}</span>
-                        </div>
+                      {isExpanded && (
+                        <div className="user-list-detail">
+                          <div className="user-main-info">
+                            <span>{user.email}</span>
+                          </div>
 
-                        <div className="user-meta">
-                          <span className={`role-pill ${isSuperAdmin ? 'role-superadmin' : ''}`}>{formatRole(user.role)}</span>
-                          <span className={`status-pill ${user.isActive === false ? 'status-inactive' : ''}`}>
-                            {user.isActive === false ? 'Deshabilitado' : 'Activo'}
-                          </span>
-                        </div>
-
-                        <div className="user-access-toggle">
+                          <div className="user-access-toggle">
                           <label className="access-toggle-label">
                             <span className="access-toggle-text">Acceso general</span>
                             <button
@@ -592,6 +585,13 @@ const UserManagement = () => {
                         </div>
                       </div>
                     )}
+                    </div>
+                    <div className="user-meta">
+                      <span className={`role-pill ${isSuperAdmin ? 'role-superadmin' : ''}`}>{formatRole(user.role)}</span>
+                      <span className={`status-pill ${user.isActive === false ? 'status-inactive' : ''}`}>
+                        {user.isActive === false ? 'Deshabilitado' : 'Activo'}
+                      </span>
+                    </div>
                   </div>
                 );
               })
