@@ -88,14 +88,11 @@ const UserManagement = () => {
   const [isDeletingId, setIsDeletingId] = useState(null);
   const [togglingId, setTogglingId] = useState(null);
   const [pageToggling, setPageToggling] = useState({});
+  const [expandedUserId, setExpandedUserId] = useState(null);
 
   const filteredUsers = users.filter((user) => {
     const term = searchTerm.toLowerCase();
-    return (
-      user.username?.toLowerCase().includes(term) ||
-      user.email?.toLowerCase().includes(term) ||
-      user.phone?.toLowerCase().includes(term)
-    );
+    return user.username?.toLowerCase().includes(term);
   });
 
   const fetchCurrentUser = async () => {
@@ -156,6 +153,10 @@ const UserManagement = () => {
   const resetForm = () => {
     setForm(emptyForm);
     setEditingId(null);
+  };
+
+  const toggleExpand = (userId) => {
+    setExpandedUserId((prev) => (prev === userId ? null : userId));
   };
 
   const handleSubmit = async (event) => {
@@ -475,7 +476,7 @@ const UserManagement = () => {
           <div className="user-search" style={{ marginBottom: 'var(--space-4)' }}>
             <input
               type="text"
-              placeholder="Buscar por usuario, email o teléfono..."
+                placeholder="Buscar por usuario..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               style={{
@@ -503,80 +504,94 @@ const UserManagement = () => {
                 const isCurrentUser = currentUser?.id === user.id;
                 const isAdmin = isAdminRole(currentUser.role);
                 const canEdit = !isSuperAdmin && !isCurrentUser && !(isAdmin && targetRole === 'admin');
+                const isExpanded = expandedUserId === user.id;
 
                 return (
-                  <div key={user.id} className="user-list-item">
-                    <div className="user-main-info">
-                      <strong>{user.username}</strong>
-                      <span>{user.email}</span>
-                      <span>{user.phone || 'Sin teléfono'}</span>
-                    </div>
+                  <div key={user.id} className={`user-list-item ${isExpanded ? 'expanded' : ''}`}>
+                    <button
+                      type="button"
+                      className="user-list-header"
+                      onClick={() => toggleExpand(user.id)}
+                      aria-expanded={isExpanded}
+                    >
+                      <span className="user-list-username">{user.username}</span>
+                      <span className={`user-list-chevron ${isExpanded ? 'open' : ''}`}>▾</span>
+                    </button>
 
-                    <div className="user-meta">
-                      <span className={`role-pill ${isSuperAdmin ? 'role-superadmin' : ''}`}>{formatRole(user.role)}</span>
-                      <span className={`status-pill ${user.isActive === false ? 'status-inactive' : ''}`}>
-                        {user.isActive === false ? 'Deshabilitado' : 'Activo'}
-                      </span>
-                    </div>
+                    {isExpanded && (
+                      <div className="user-list-detail">
+                        <div className="user-main-info">
+                          <span>{user.email}</span>
+                          <span>{user.phone || 'Sin teléfono'}</span>
+                        </div>
 
-                    <div className="user-access-toggle">
-                      <label className="access-toggle-label">
-                        <span className="access-toggle-text">Acceso general</span>
-                        <button
-                          type="button"
-                          className={`access-toggle-btn ${user.isActive === false ? 'active' : ''} ${!canEdit ? 'disabled' : ''}`}
-                          onClick={() => handleToggleAccess(user)}
-                          disabled={!canEdit || togglingId === user.id}
-                          title={!canEdit ? 'No tienes permisos para modificar este usuario' : user.isActive === false ? 'Habilitar acceso' : 'Deshabilitar acceso'}
-                          aria-label={user.isActive === false ? 'Habilitar acceso general' : 'Deshabilitar acceso general'}
-                        >
-                          {togglingId === user.id ? <span className="toggle-loading">…</span> : null}
-                        </button>
-                      </label>
-                    </div>
+                        <div className="user-meta">
+                          <span className={`role-pill ${isSuperAdmin ? 'role-superadmin' : ''}`}>{formatRole(user.role)}</span>
+                          <span className={`status-pill ${user.isActive === false ? 'status-inactive' : ''}`}>
+                            {user.isActive === false ? 'Deshabilitado' : 'Activo'}
+                          </span>
+                        </div>
 
-                    <div className="user-page-access">
-                      <div className="page-access-header">Acceso por página</div>
-                      <div className="page-access-grid">
-                        {PAGE_ACCESS_LIST.map((page) => {
-                          const pageAccess = getPageAccess(user, page.key);
-                          const isDisabled = !canEdit || isSuperAdmin || isCurrentUser;
-                          const toggleId = `${user.id}:${page.key}`;
+                        <div className="user-access-toggle">
+                          <label className="access-toggle-label">
+                            <span className="access-toggle-text">Acceso general</span>
+                            <button
+                              type="button"
+                              className={`access-toggle-btn ${user.isActive === false ? 'active' : ''} ${!canEdit ? 'disabled' : ''}`}
+                              onClick={() => handleToggleAccess(user)}
+                              disabled={!canEdit || togglingId === user.id}
+                              title={!canEdit ? 'No tienes permisos para modificar este usuario' : user.isActive === false ? 'Habilitar acceso' : 'Deshabilitar acceso'}
+                              aria-label={user.isActive === false ? 'Habilitar acceso general' : 'Deshabilitar acceso general'}
+                            >
+                              {togglingId === user.id ? <span className="toggle-loading">…</span> : null}
+                            </button>
+                          </label>
+                        </div>
 
-                          return (
-                            <div key={page.key} className="page-access-item">
-                              <span className="page-access-label" title={page.label}>
-                                {page.label}
-                              </span>
-                              <button
-                                type="button"
-                                className={`page-toggle-btn ${pageAccess ? 'active' : ''} ${isDisabled ? 'disabled' : ''}`}
-                                onClick={() => handleTogglePageAccess(user, page.key)}
-                                disabled={isDisabled || pageToggling[toggleId]}
-                                title={isDisabled ? 'No tienes permisos para modificar este acceso' : pageAccess ? 'Deshabilitar acceso' : 'Habilitar acceso'}
-                                aria-label={pageAccess ? `Deshabilitar acceso a ${page.label}` : `Habilitar acceso a ${page.label}`}
-                              >
-                                {pageToggling[toggleId] ? <span className="toggle-loading">…</span> : null}
-                              </button>
-                            </div>
-                          );
-                        })}
+                        <div className="user-page-access">
+                          <div className="page-access-header">Acceso por página</div>
+                          <div className="page-access-grid">
+                            {PAGE_ACCESS_LIST.map((page) => {
+                              const pageAccess = getPageAccess(user, page.key);
+                              const isDisabled = !canEdit || isSuperAdmin || isCurrentUser;
+                              const toggleId = `${user.id}:${page.key}`;
+
+                              return (
+                                <div key={page.key} className="page-access-item">
+                                  <span className="page-access-label" title={page.label}>
+                                    {page.label}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    className={`page-toggle-btn ${pageAccess ? 'active' : ''} ${isDisabled ? 'disabled' : ''}`}
+                                    onClick={() => handleTogglePageAccess(user, page.key)}
+                                    disabled={isDisabled || pageToggling[toggleId]}
+                                    title={isDisabled ? 'No tienes permisos para modificar este acceso' : pageAccess ? 'Deshabilitar acceso' : 'Habilitar acceso'}
+                                    aria-label={pageAccess ? `Deshabilitar acceso a ${page.label}` : `Habilitar acceso a ${page.label}`}
+                                  >
+                                    {pageToggling[toggleId] ? <span className="toggle-loading">…</span> : null}
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="admin-action-row compact-actions">
+                          {canEdit && (
+                            <button type="button" className="save-button secondary" onClick={() => handleEdit(user)}>
+                              Editar
+                            </button>
+                          )}
+                          {canEdit && !isSuperAdmin && (
+                            <button type="button" className="delete-button" onClick={() => handleDelete(user.id, user.username)} disabled={isDeletingId === user.id}>
+                              {isDeletingId === user.id ? 'Eliminando...' : 'Eliminar'}
+                            </button>
+                          )}
+                          {!canEdit && <span className="no-permissions-badge">Sin permisos</span>}
+                        </div>
                       </div>
-                    </div>
-
-                    <div className="admin-action-row compact-actions">
-                      {canEdit && (
-                        <button type="button" className="save-button secondary" onClick={() => handleEdit(user)}>
-                          Editar
-                        </button>
-                      )}
-                      {canEdit && !isSuperAdmin && (
-                        <button type="button" className="delete-button" onClick={() => handleDelete(user.id, user.username)} disabled={isDeletingId === user.id}>
-                          {isDeletingId === user.id ? 'Eliminando...' : 'Eliminar'}
-                        </button>
-                      )}
-                      {!canEdit && <span className="no-permissions-badge">Sin permisos</span>}
-                    </div>
+                    )}
                   </div>
                 );
               })

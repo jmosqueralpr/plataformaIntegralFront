@@ -417,14 +417,50 @@
 }
 
 .user-list-item {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) auto auto;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
-  align-items: center;
   background: var(--color-bg-tertiary);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-xl);
   padding: var(--space-3) var(--space-4);
+}
+
+.user-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.user-list-username {
+  font-size: var(--text-md);
+  font-weight: var(--font-bold);
+}
+
+.user-list-chevron {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  transition: transform var(--transition-fast);
+}
+
+.user-list-chevron.open {
+  transform: rotate(180deg);
+}
+
+.user-list-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border-subtle);
 }
 
 .user-main-info {
