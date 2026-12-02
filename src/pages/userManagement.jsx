@@ -89,10 +89,13 @@ const UserManagement = () => {
   const [togglingId, setTogglingId] = useState(null);
   const [pageToggling, setPageToggling] = useState({});
   const [expandedUserId, setExpandedUserId] = useState(null);
+  const [onlyActive, setOnlyActive] = useState(false);
 
   const filteredUsers = users.filter((user) => {
     const term = searchTerm.toLowerCase();
-    return user.username?.toLowerCase().includes(term);
+    const matchesTerm = user.username?.toLowerCase().includes(term);
+    const matchesStatus = !onlyActive || user.isActive !== false;
+    return matchesTerm && matchesStatus;
   });
 
   const fetchCurrentUser = async () => {
@@ -473,15 +476,15 @@ const UserManagement = () => {
             </div>
           </div>
 
-          <div className="user-search" style={{ marginBottom: 'var(--space-4)' }}>
+          <div className="user-search" style={{ marginBottom: 'var(--space-4)', display: 'flex', alignItems: 'center', gap: 'var(--space-3)', width: '100%' }}>
             <input
               type="text"
-                placeholder="Buscar por usuario..."
+              placeholder="Buscar por usuario..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               style={{
-                width: '100%',
-                maxWidth: '400px',
+                flex: 1,
+                minWidth: 0,
                 padding: 'var(--space-2) var(--space-3)',
                 background: 'var(--color-bg-tertiary)',
                 border: '1px solid var(--color-border-default)',
@@ -490,12 +493,21 @@ const UserManagement = () => {
                 fontSize: 'var(--text-md)',
               }}
             />
+            <button
+              type="button"
+              onClick={() => setOnlyActive((prev) => !prev)}
+              className={`save-button secondary${onlyActive ? ' active' : ''}`}
+              aria-pressed={onlyActive}
+              style={{ flexShrink: 0, ...(onlyActive ? { filter: 'brightness(1.15)', outline: '2px solid var(--color-border-focus)' } : {}) }}
+            >
+              {onlyActive ? 'Todos' : 'Activos'}
+            </button>
           </div>
 
           <div className="user-list">
             {filteredUsers.length === 0 ? (
               <div className="empty-state-card no-border">
-                <h3>{searchTerm ? 'No se encontraron usuarios.' : 'No hay usuarios cargados.'}</h3>
+                <h3>{searchTerm ? 'No se encontraron usuarios.' : onlyActive ? 'No hay usuarios activos.' : 'No hay usuarios cargados.'}</h3>
               </div>
             ) : (
               filteredUsers.map((user) => {
