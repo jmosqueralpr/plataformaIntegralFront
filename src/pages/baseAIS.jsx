@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import '../styles/baseAIS.css';
 import BaseInfoCard from '../components/baseAIS/baseInfoCard';
 import CampaignSummary from '../components/baseAIS/campaignSummary';
+import PhotoGallery from '../components/baseAIS/photoGallery';
 import AuthContext from '../context/authContext';
 import config from '../config';
 import { notify, confirmAction } from '../utils/swal';
@@ -533,6 +534,8 @@ const BaseAIS = () => {
         setNewYear={setNewYear}
       />
 
+
+      {base && <PhotoGallery baseId={baseId} />}
 
       {/* HISTORIAL DE EVENTOS */}
       <div className="events-panel">
