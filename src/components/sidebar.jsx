@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
-import { FiSend } from 'react-icons/fi';
+import { FiSend, FiSettings } from 'react-icons/fi';
 import { NavLink } from 'react-router-dom';
 import AuthContext from '../context/authContext';
 import config from '../config';
@@ -57,6 +57,14 @@ const Sidebar = () => {
           <strong>{authUser || 'Invitado'}</strong>
           <span className="sidebar-role-badge">{roleLabel}</span>
         </div>
+        <NavLink
+          to="/configuration"
+          className={({ isActive }) => `sidebar-profile-settings ${isActive ? 'active' : ''}`}
+          aria-label="Configuración de usuario"
+          title="Configuración de usuario"
+        >
+          <FiSettings aria-hidden="true" />
+        </NavLink>
       </div>
 
       {isAdministrator && (
