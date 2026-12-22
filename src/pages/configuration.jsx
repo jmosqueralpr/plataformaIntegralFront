@@ -50,9 +50,12 @@ const Configuration = () => {
   const [rNewPassword, setRNewPassword] = useState('');
   const [isSavingEmail, setIsSavingEmail] = useState(false);
   const [isSavingPassword, setIsSavingPassword] = useState(false);
+  const [isTestingEmail, setIsTestingEmail] = useState(false);
+  const [emailAlerts, setEmailAlerts] = useState(true);
+  const [isLoadingEmailAlerts, setIsLoadingEmailAlerts] = useState(true);
+  const [isSavingEmailAlerts, setIsSavingEmailAlerts] = useState(false);
   const [avatarPreview, setAvatarPreview] = useState('');
   const [preferences, setPreferences] = useState({
-    emailAlerts: true,
     taskReminders: true,
     dashboardTips: false,
   });
@@ -85,6 +88,22 @@ const Configuration = () => {
 
     if (!isAuthenticated) return;
 
+    const fetchNotificationPreferences = async () => {
+      setIsLoadingEmailAlerts(true);
+      try {
+        const response = await fetch(`${config.baseURL}/api/users/me/notification-preferences`, {
+          credentials: 'include',
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'No se pudieron cargar las preferencias de notificación.');
+        setEmailAlerts(data.email !== false);
+      } catch (error) {
+        notify('error', error.message || 'No se pudieron cargar las preferencias de notificación.');
+      } finally {
+        setIsLoadingEmailAlerts(false);
+      }
+    };
+
     const fetchProfile = async () => {
       try {
         const response = await fetch(`${config.baseURL}/api/profile`, {
@@ -109,6 +128,7 @@ const Configuration = () => {
     };
 
     fetchProfile();
+    fetchNotificationPreferences();
   }, [isAuthenticated]);
 
   useEffect(() => {
@@ -120,6 +140,53 @@ const Configuration = () => {
       ...prev,
       [key]: !prev[key],
     }));
+  };
+
+  const handleToggleEmailAlerts = async () => {
+    setIsSavingEmailAlerts(true);
+    try {
+      const response = await fetch(`${config.baseURL}/api/users/me/notification-preferences`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: !emailAlerts }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'No se pudo actualizar la preferencia de email.');
+      setEmailAlerts(data.email !== false);
+    } catch (error) {
+      notify('error', error.message || 'No se pudo actualizar la preferencia de email.');
+    } finally {
+      setIsSavingEmailAlerts(false);
+    }
+  };
+
+  const handleTestEmail = async () => {
+    setIsTestingEmail(true);
+    try {
+      const response = await fetch(`${config.baseURL}/api/notifications/test-email`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        notify('error', data.message || 'No se pudo enviar el correo de prueba');
+        return;
+      }
+
+      if (data.messageId) {
+        console.log('[TEST EMAIL] Message ID:', data.messageId, '→', data.to);
+      }
+      notify('success', data.message || 'Correo de prueba enviado');
+    } catch (error) {
+      console.error('Error probando notificación:', error);
+      notify('error', 'No se pudo conectar para probar la notificación');
+    } finally {
+      setIsTestingEmail(false);
+    }
   };
 
   const handleAvatarChange = async (event) => {
@@ -423,10 +490,11 @@ const Configuration = () => {
           <div className="preferences-list">
             <button
               type="button"
-              className={`pref-toggle ${preferences.emailAlerts ? 'active' : ''}`}
-              onClick={() => togglePreference('emailAlerts')}
+              className={`pref-toggle ${emailAlerts ? 'active' : ''}`}
+              onClick={handleToggleEmailAlerts}
+              disabled={isLoadingEmailAlerts || isSavingEmailAlerts}
             >
-              <span>Alertas por email</span>
+              <span>{isLoadingEmailAlerts ? 'Cargando alertas por email...' : 'Alertas por email'}</span>
               <span className="toggle-indicator" aria-hidden="true" />
             </button>
 
@@ -446,6 +514,17 @@ const Configuration = () => {
             >
               <span>Tips del panel</span>
               <span className="toggle-indicator" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div style={{ marginTop: 'var(--space-4)' }}>
+            <button
+              type="button"
+              className="btn btn-elevated btn-elevated-primary"
+              onClick={handleTestEmail}
+              disabled={isTestingEmail}
+            >
+              {isTestingEmail ? 'Enviando...' : 'Probar notificación por correo'}
             </button>
           </div>
         </section>

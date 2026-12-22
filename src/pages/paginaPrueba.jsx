@@ -1,5 +1,7 @@
-import React from 'react';
-import { FiCheck, FiEdit, FiX, FiTrash2 } from 'react-icons/fi';
+import { useState } from 'react';
+import { FiCheck, FiEdit, FiX, FiTrash2, FiBell } from 'react-icons/fi';
+import config from '../../src/config';
+import { notify } from '../utils/swal';
 
 const sectionCardStyle = {
   background: 'var(--color-bg-card, #1f2937)',
@@ -11,6 +13,45 @@ const sectionCardStyle = {
 };
 
 const PaginaPrueba = () => {
+  const [isTestingNotifications, setIsTestingNotifications] = useState(false);
+
+  const handleTestNotifications = async () => {
+    setIsTestingNotifications(true);
+    try {
+      const response = await fetch(`${config.baseURL}/api/notifications/test`, {
+        method: 'POST',
+        credentials: 'include'
+      });
+      const data = await response.json().catch(() => ({}));
+      const results = data.results;
+
+      if (!results) {
+        notify('error', data.message || 'No se pudieron probar las notificaciones.');
+        return;
+      }
+
+      const formatResult = (name, result) => {
+        if (result.success && result.mock) return `${name}: modo simulado (no enviado)`;
+        if (result.success) return `${name}: enviado`;
+        const detail = result.error || result.reason || 'error desconocido';
+        return `${name}: no enviado (${detail})`;
+      };
+      const summary = [
+        formatResult('Email', results.email),
+        formatResult('Telegram', results.telegram)
+      ].join(' · ');
+      const sentCount = Number(results.email.success) + Number(results.telegram.success);
+      const icon = sentCount === 2 ? 'success' : sentCount === 1 ? 'warning' : 'error';
+
+      notify(icon, summary);
+    } catch (error) {
+      console.error('Error probando notificaciones:', error);
+      notify('error', 'No se pudo conectar para probar las notificaciones.');
+    } finally {
+      setIsTestingNotifications(false);
+    }
+  };
+
   return (
     <div
       style={{
@@ -162,6 +203,30 @@ const PaginaPrueba = () => {
               <FiTrash2 /> Eliminar
             </button>
           </div>
+        </section>
+
+        <section style={sectionCardStyle}>
+          <h2 style={{ margin: '0 0 var(--space-2, 0.5rem)', fontSize: 'var(--text-xl, 1.25rem)' }}>
+            Probar notificaciones
+          </h2>
+          <p
+            style={{
+              margin: '0 0 var(--space-4, 1rem)',
+              color: 'var(--color-text-secondary, #d1d5db)',
+              fontSize: 'var(--text-sm, 0.875rem)',
+            }}
+          >
+            Envía un mensaje de prueba al email y al Telegram vinculados a tu cuenta.
+          </p>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={handleTestNotifications}
+            disabled={isTestingNotifications}
+          >
+            <FiBell />
+            {isTestingNotifications ? 'Enviando prueba...' : 'Probar email y Telegram'}
+          </button>
         </section>
       </main>
     </div>
