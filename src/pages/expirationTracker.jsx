@@ -398,7 +398,7 @@ const getRowColor = (item) => {
     const title = getExportTitle();
     const aoa = [
       [title, "", ""],
-      ["Fecha de vencimiento", "T�tulo", "Descripci�n"],
+      ["Fecha de vencimiento", "Título", "Descripción"],
     ];
 
     itemsToExport.forEach((item) => {
@@ -411,10 +411,10 @@ const getRowColor = (item) => {
 
     const ws = XLSX.utils.aoa_to_sheet(aoa);
 
-ws["!cols"] = [
-      { wpx: 20 },
-      { wpx: 35 },
-      { wpx: 45 },
+   ws["!cols"] = [
+     { wpx: 160 },
+     { wpx: 280 },
+     { wpx: 500 },
     ];
 
     ws["!merges"] = [
