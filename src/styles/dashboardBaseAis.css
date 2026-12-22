@@ -197,28 +197,7 @@
 
 /* Base type - usa .badge del Design System */
 .ais-base-type {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--text-xs);
-  line-height: 1;
-  letter-spacing: 0.08em;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-pill);
-  font-weight: var(--font-bold);
   min-width: 110px;
-}
-
-.ais-base-type.permanente {
-  background: var(--color-success-glow);
-  color: var(--color-success);
-  border: 1px solid var(--color-success-border);
-}
-
-.ais-base-type.temporal {
-  background: var(--color-warning-glow);
-  color: #854d0e;
-  border: 1px solid var(--color-warning-border);
 }
 
 .ais-base-name {

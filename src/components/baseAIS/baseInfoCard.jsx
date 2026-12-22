@@ -43,7 +43,7 @@ const BaseInfoCard = ({ base, setBase, onSave }) => {
           <h3>{base.nombre_base || 'Base AIS'}</h3>
         </div>
 
-        <span className="base-status-badge">{status}</span>
+        <span className="badge badge-lg badge-success base-status-badge">{status}</span>
       </div>
 
       <div className="base-details-section">

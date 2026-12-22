@@ -509,7 +509,7 @@ const BaseAIS = () => {
         </h2>
 
         <div className="header-buttons">
-          <button type="button" className="btn btn-success btn-sm" onClick={openCreateEventModal}>
+          <button type="button" className="btn btn-success" onClick={openCreateEventModal}>
             Nuevo Evento
           </button>
         </div>
@@ -556,8 +556,8 @@ const BaseAIS = () => {
                     {formatEventDate(event.fecha_evento)}
                   </span>
                   <span
-                    className={`event-status ${
-                      event.fecha_resolucion ? 'resolved' : 'open'
+                    className={`badge badge-lg event-status ${
+                      event.fecha_resolucion ? 'badge-success' : 'badge-warning'
                     }`}
                   >
                     {event.fecha_resolucion ? 'Resuelto' : 'En seguimiento'}

@@ -15,6 +15,13 @@ const CAMPAIGN_STATUS_LABELS = {
   cerrada: 'Cerrada'
 };
 
+const CAMPAIGN_STATUS_BADGE_CLASSES = {
+  planificada: 'badge-warning',
+  enviada: 'badge-success',
+  recibida: 'badge-info',
+  cerrada: 'badge-success'
+};
+
 const getCampaignStatus = (value) => (
   value?.estado_campania || (value?.enviado ? 'enviada' : 'planificada')
 );
@@ -237,7 +244,7 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
           <h3>Campaña {formatCampaignYearLabel(campaign.anio)}</h3>
         </div>
 
-        <span className={`campaign-status-pill ${campaignStatus}`}>
+        <span className={`badge badge-lg campaign-status-pill ${CAMPAIGN_STATUS_BADGE_CLASSES[campaignStatus]}`}>
           {CAMPAIGN_STATUS_LABELS[campaignStatus]}
         </span>
       </div>

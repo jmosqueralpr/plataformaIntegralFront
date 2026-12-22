@@ -604,10 +604,10 @@ const DashboardBaseAIS = () => {
               >
                 <div className="ais-base-header">
                   <span
-                    className={`ais-base-type ${
+                    className={`badge badge-lg ais-base-type ${
                       base.tipo_base?.toLowerCase() === 'permanente'
-                        ? 'permanente'
-                        : 'temporal'
+                        ? 'badge-success'
+                        : 'badge-warning'
                     }`}
                   >
                     {base.tipo_base?.toUpperCase() || 'TEMPORAL'}
