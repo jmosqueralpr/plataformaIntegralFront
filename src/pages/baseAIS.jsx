@@ -509,7 +509,7 @@ const BaseAIS = () => {
         </h2>
 
         <div className="header-buttons">
-          <button className="ais-btn-small green" onClick={openCreateEventModal}>
+          <button type="button" className="btn btn-success btn-sm" onClick={openCreateEventModal}>
             Nuevo Evento
           </button>
         </div>
@@ -586,13 +586,15 @@ const BaseAIS = () => {
 
                 <div className="event-actions">
                   <button
-                    className="event-action-btn edit"
+                    type="button"
+                    className="btn btn-primary btn-sm"
                     onClick={() => openEditEventModal(event)}
                   >
                     Editar
                   </button>
                   <button
-                    className="event-action-btn delete"
+                    type="button"
+                    className="btn btn-danger btn-sm"
                     onClick={() => deleteEvent(event._id)}
                   >
                     Borrar
@@ -616,7 +618,8 @@ const BaseAIS = () => {
         >
           <div className="modalContent event-modal">
             <button
-              className="modalClose"
+              type="button"
+              className="btn btn-secondary btn-icon event-modal-close"
               onClick={() => {
                 setEventModalOpen(false);
                 resetEventForm();
@@ -671,7 +674,7 @@ const BaseAIS = () => {
               />
             </div>
 
-            <button className="ais-btn-primary event-submit-btn" onClick={createOrUpdateEvent}>
+            <button type="button" className="btn btn-success event-submit-btn" onClick={createOrUpdateEvent}>
               {editingEventId ? 'Guardar cambios' : 'Crear evento'}
             </button>
           </div>

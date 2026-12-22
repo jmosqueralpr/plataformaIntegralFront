@@ -109,7 +109,7 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
                   </option>
                 ))}
             </select>
-            <button className="ais-btn-primary campaign-add-button" onClick={onAdd}>
+            <button type="button" className="btn btn-success btn-sm campaign-add-button" onClick={onAdd}>
               {addCampaignButtonLabel}
             </button>
           </div>
@@ -306,7 +306,7 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
                   />
                   <button
                     type="button"
-                    className="a-enviar-remove"
+                    className="btn btn-danger btn-icon"
                     onClick={() => removeAEnviarItem(index)}
                     aria-label="Eliminar ítem"
                   >
@@ -332,7 +332,7 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
                   onChange={(e) => setNewItemCantidad(Number(e.target.value) || 1)}
                   onKeyDown={handleNewItemKeyDown}
                 />
-                <button type="button" className="ais-btn-small green a-enviar-add-btn" onClick={addAEnviarItem}>
+                <button type="button" className="btn btn-success btn-sm" onClick={addAEnviarItem}>
                   + Agregar
                 </button>
               </div>
@@ -369,7 +369,7 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
                   />
                   <button
                     type="button"
-                    className="a-enviar-remove"
+                    className="btn btn-danger btn-icon"
                     onClick={() => removeDeliveredItem(index)}
                     aria-label="Eliminar elemento recibido"
                   >
@@ -395,7 +395,7 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
                   onChange={(e) => setNewDeliveredCantidad(Number(e.target.value) || 1)}
                   onKeyDown={handleNewDeliveredItemKeyDown}
                 />
-                <button type="button" className="ais-btn-small green a-enviar-add-btn" onClick={addDeliveredItem}>
+                <button type="button" className="btn btn-success btn-sm" onClick={addDeliveredItem}>
                   + Agregar
                 </button>
               </div>
@@ -470,13 +470,14 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
               ))}
           </select>
 
-          <button className="ais-btn-primary campaign-add-button" onClick={onAdd}>
+          <button type="button" className="btn btn-success btn-sm campaign-add-button" onClick={onAdd}>
             {addCampaignButtonLabel}
           </button>
 
           {onDelete && (
             <button
-              className="ais-btn-primary campaign-delete-button"
+              type="button"
+              className="btn btn-danger btn-sm campaign-delete-button"
               onClick={async () => {
                 const confirmed = await confirmAction('', {
                   html: `
@@ -500,11 +501,6 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
           )}
         </div>
 
-        <div className="actions-right">
-          <button className="ais-btn-primary" onClick={handleSave}>
-            Guardar cambios
-          </button>
-        </div>
       </div>
 
       <div className="campaign-years">
@@ -514,13 +510,20 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
           {sortedCampaigns.map((c) => (
             <button
               key={c._id}
-              className={`year-btn-small ${campaign._id === c._id ? 'active' : ''}`}
+              type="button"
+              className={`btn btn-sm ${campaign._id === c._id ? 'btn-primary' : 'btn-secondary'} year-btn-small`}
               onClick={() => setCampaign(c)}
             >
               {formatCampaignYearLabel(c.anio)}
             </button>
           ))}
         </div>
+      </div>
+
+      <div className="base-info-actions">
+        <button type="button" className="btn btn-success" onClick={handleSave}>
+          Guardar cambios
+        </button>
       </div>
     </div>
   );

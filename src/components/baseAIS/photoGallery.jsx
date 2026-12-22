@@ -196,7 +196,7 @@ const PhotoGallery = ({ baseId }) => {
       />
       <button
         type="button"
-        className="base-photo-upload-button"
+        className="btn btn-primary btn-sm"
         onClick={() => fileInputs.current[category.key]?.click()}
         disabled={uploadingCategory === category.key}
       >
@@ -250,7 +250,7 @@ const PhotoGallery = ({ baseId }) => {
               />
               <button
                 type="button"
-                className="base-photo-upload-button"
+                className="btn btn-primary btn-sm"
                 onClick={() => fileInputs.current.other?.click()}
                 disabled={uploadingCategory === 'other'}
               >
@@ -302,7 +302,7 @@ const PhotoGallery = ({ baseId }) => {
               <span title={selectedPhoto.originalName}>{selectedPhoto.originalName}</span>
               <button
                 type="button"
-                className="base-photo-modal-close"
+                className="btn btn-secondary btn-icon"
                 onClick={() => setSelectedPhoto(null)}
                 aria-label="Cerrar foto"
               >
@@ -319,7 +319,7 @@ const PhotoGallery = ({ baseId }) => {
               <div className="base-photo-gallery-empty">Cargando foto…</div>
             )}
             <div className="base-photo-modal-actions">
-              <button type="button" className="base-photo-delete-button" onClick={() => deletePhoto(selectedPhoto)}>
+              <button type="button" className="btn btn-danger btn-sm" onClick={() => deletePhoto(selectedPhoto)}>
                 <FiTrash2 aria-hidden="true" />
                 Eliminar foto
               </button>

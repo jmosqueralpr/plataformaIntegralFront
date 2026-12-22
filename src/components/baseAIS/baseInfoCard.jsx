@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import PropTypes from 'prop-types';
 
 const BaseInfoCard = ({ base, setBase, onSave }) => {
   const descripcionBaseRef = useRef(null);
@@ -127,7 +128,8 @@ const BaseInfoCard = ({ base, setBase, onSave }) => {
 
       <div className="base-info-actions">
         <button
-          className="ais-btn-primary"
+          type="button"
+          className="btn btn-success"
           onClick={() => onSave(base)}
         >
           Guardar cambios
@@ -135,6 +137,22 @@ const BaseInfoCard = ({ base, setBase, onSave }) => {
       </div>
     </div>
   );
+};
+
+BaseInfoCard.propTypes = {
+  base: PropTypes.shape({
+    activa: PropTypes.oneOfType([PropTypes.bool, PropTypes.string]),
+    estado: PropTypes.string,
+    nombre_base: PropTypes.string,
+    tipo_base: PropTypes.string,
+    descripcion_base: PropTypes.string,
+    nombre_comunicante: PropTypes.string,
+    tel_comunicante: PropTypes.string,
+    descripcion_ais_rx: PropTypes.string,
+    descripcion_ais_tx: PropTypes.string
+  }).isRequired,
+  setBase: PropTypes.func.isRequired,
+  onSave: PropTypes.func.isRequired
 };
 
 export default BaseInfoCard;
