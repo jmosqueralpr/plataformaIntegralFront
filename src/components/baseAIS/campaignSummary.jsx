@@ -1,10 +1,28 @@
 import { useState, useEffect, useRef } from 'react';
-import { confirmAction } from '../../utils/swal';
+import PropTypes from 'prop-types';
+import { confirmAction, notify } from '../../utils/swal';
 
 const formatCampaignYearLabel = (year) => {
   const shortYear = String(year).slice(-2);
   const nextYear = Number(shortYear) + 1;
   return `${shortYear}/${String(nextYear).padStart(2, '0')}`;
+};
+
+const CAMPAIGN_STATUS_LABELS = {
+  planificada: 'Planificada',
+  enviada: 'Enviada',
+  recibida: 'Recibida',
+  cerrada: 'Cerrada'
+};
+
+const getCampaignStatus = (value) => (
+  value?.estado_campania || (value?.enviado ? 'enviada' : 'planificada')
+);
+
+const formatDateForInput = (value) => {
+  if (!value) return '';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10);
 };
 
 const normalizeAEnviar = (val) => {
@@ -25,8 +43,11 @@ const normalizeAEnviar = (val) => {
 const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYear }) => {
   const [campaign, setCampaign] = useState(null);
   const [aEnviarItems, setAEnviarItems] = useState([]);
+  const [deliveredItems, setDeliveredItems] = useState([]);
   const [newItemNombre, setNewItemNombre] = useState('');
   const [newItemCantidad, setNewItemCantidad] = useState(1);
+  const [newDeliveredNombre, setNewDeliveredNombre] = useState('');
+  const [newDeliveredCantidad, setNewDeliveredCantidad] = useState(1);
   const isInitialLoad = useRef(true);
   const prevCampaignsLength = useRef(0);
 
@@ -47,6 +68,10 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
 
   useEffect(() => {
     setAEnviarItems(normalizeAEnviar(campaign?.a_enviar));
+    setDeliveredItems(
+      normalizeAEnviar(campaign?.elementos_entregados)
+        .map(({ nombre, cantidad }) => ({ nombre, cantidad }))
+    );
   }, [campaign]);
 
   // Si hay campañas pero campaign es null (estado inicial), no renderizar aún
@@ -109,8 +134,16 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
     setAEnviarItems(prev => prev.map((item, i) => i === index ? { ...item, [field]: value } : item));
   };
 
+  const handleDeliveredChange = (index, field, value) => {
+    setDeliveredItems(prev => prev.map((item, i) => i === index ? { ...item, [field]: value } : item));
+  };
+
   const removeAEnviarItem = (index) => {
     setAEnviarItems(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const removeDeliveredItem = (index) => {
+    setDeliveredItems(prev => prev.filter((_, i) => i !== index));
   };
 
   const addAEnviarItem = (e) => {
@@ -122,22 +155,68 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
     setNewItemCantidad(1);
   };
 
+  const addDeliveredItem = (e) => {
+    if (e) e.preventDefault();
+    const nombre = newDeliveredNombre.trim();
+    if (!nombre) return;
+    setDeliveredItems(prev => [...prev, { nombre, cantidad: Number(newDeliveredCantidad) || 1 }]);
+    setNewDeliveredNombre('');
+    setNewDeliveredCantidad(1);
+  };
+
   const handleNewItemKeyDown = (e) => {
     if (e.key === 'Enter') {
       addAEnviarItem(e);
     }
   };
 
+  const handleNewDeliveredItemKeyDown = (e) => {
+    if (e.key === 'Enter') {
+      addDeliveredItem(e);
+    }
+  };
+
+  const handleShipmentStatusChange = async (event) => {
+    const nextStatus = event.target.value;
+    const currentStatus = getCampaignStatus(campaign);
+    if (nextStatus === currentStatus) return;
+
+    if (nextStatus !== 'planificada' && !campaign.fecha_envio) {
+      notify('warning', 'Ingresá la fecha de envío antes de avanzar el estado.');
+      return;
+    }
+    const confirmed = await confirmAction(
+      `¿Cambiar el estado de la campaña a "${CAMPAIGN_STATUS_LABELS[nextStatus]}"?`,
+      {
+        confirmButtonText: 'Cambiar estado',
+        confirmButtonColor: '#16a34a',
+      }
+    );
+
+    if (confirmed) {
+      setCampaign((previous) => ({
+        ...previous,
+        estado_campania: nextStatus,
+        enviado: nextStatus !== 'planificada'
+      }));
+    }
+  };
+
   const buildPayload = () => {
+    const campaignStatus = getCampaignStatus(campaign);
     const payload = {
       ...campaign,
       necesidades_campania: campaign.necesidades_campania ?? campaign.tareas_a_realizar ?? '',
       a_enviar: aEnviarItems,
+      elementos_entregados: deliveredItems,
+      estado_campania: campaignStatus,
       tareas_ejecutadas: campaign.tareas_ejecutadas ?? '',
       tareas_pendientes: campaign.tareas_pendientes ?? campaign.tareas_proxima_campania ?? '',
-      enviado: Boolean(campaign.enviado),
+      enviado: campaignStatus !== 'planificada',
+      fecha_envio: campaign.fecha_envio || null,
+      referencia_envio: campaign.referencia_envio || '',
+      fecha_recepcion: campaign.fecha_recepcion || null,
       tareas_a_realizar: campaign.necesidades_campania ?? campaign.tareas_a_realizar ?? '',
-      elementos_entregados: aEnviarItems,
       tareas_proxima_campania: campaign.tareas_pendientes ?? campaign.tareas_proxima_campania ?? '',
     };
 
@@ -148,21 +227,7 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
     if (onSave) onSave(buildPayload());
   };
 
-  const confirmToggleEnviado = async (nextValue) => {
-    const confirmed = await confirmAction(
-      nextValue
-        ? '¿Seguro que querés marcar esta campaña como enviada?'
-        : '¿Seguro que querés desmarcar esta campaña como enviada?',
-      {
-        confirmButtonText: nextValue ? 'Marcar como enviado' : 'Desmarcar',
-        confirmButtonColor: '#16a34a',
-      }
-    );
-
-    if (confirmed) {
-      handleChange('enviado', nextValue);
-    }
-  };
+  const campaignStatus = getCampaignStatus(campaign);
 
   return (
     <div className="base-info-card campaign-card">
@@ -172,15 +237,15 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
           <h3>Campaña {formatCampaignYearLabel(campaign.anio)}</h3>
         </div>
 
-        <span className={`campaign-status-pill ${campaign.enviado ? 'sent' : 'pending'}`}>
-          {campaign.enviado ? 'Enviado' : 'Envío pendiente'}
+        <span className={`campaign-status-pill ${campaignStatus}`}>
+          {CAMPAIGN_STATUS_LABELS[campaignStatus]}
         </span>
       </div>
 
       <div className="campaign-panels-grid">
         <div className="campaign-panel-column">
           <div className="campaign-panel">
-            <label>Necesidades de campaña</label>
+            <label>Tareas a realizar</label>
             <textarea
               rows={3}
               value={getValue('necesidades_campania', getValue('tareas_a_realizar'))}
@@ -189,7 +254,7 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
           </div>
 
           <div className="campaign-panel">
-            <label>Tareas ejecutadas</label>
+            <label>Tareas realizadas</label>
             <textarea
               rows={3}
               value={getValue('tareas_ejecutadas')}
@@ -211,14 +276,6 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
           <div className="campaign-panel a-enviar-panel">
             <div className="campaign-panel-header">
               <label>A enviar en {formatCampaignYearLabel(campaign.anio + 1)}</label>
-              <div className="campaign-send-toggle">
-                <input
-                  type="checkbox"
-                  checked={Boolean(campaign.enviado)}
-                  onChange={() => confirmToggleEnviado(!campaign.enviado)}
-                />
-                <span>Enviado</span>
-              </div>
             </div>
             <div className="a-enviar-list">
               {aEnviarItems.length === 0 && (
@@ -281,6 +338,119 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
               </div>
             </div>
           </div>
+
+          <div className="campaign-panel delivered-panel" aria-hidden="true">
+            <div className="campaign-panel-header">
+              <label>Elementos recibidos</label>
+            </div>
+            <p className="campaign-panel-hint">
+              Registrá lo que llegó a la base; esta lista es independiente de los elementos planificados.
+            </p>
+            <div className="a-enviar-list">
+              {deliveredItems.length === 0 && (
+                <div className="a-enviar-empty">Todavía no hay elementos recibidos registrados</div>
+              )}
+              {deliveredItems.map((item, index) => (
+                <div key={index} className="a-enviar-item delivered-item">
+                  <input
+                    type="text"
+                    className="a-enviar-nombre"
+                    aria-label={`Elemento recibido ${index + 1}`}
+                    value={item.nombre}
+                    onChange={(e) => handleDeliveredChange(index, 'nombre', e.target.value)}
+                  />
+                  <input
+                    type="number"
+                    className="a-enviar-cantidad"
+                    aria-label={`Cantidad recibida ${index + 1}`}
+                    min="1"
+                    value={item.cantidad}
+                    onChange={(e) => handleDeliveredChange(index, 'cantidad', Number(e.target.value) || 1)}
+                  />
+                  <button
+                    type="button"
+                    className="a-enviar-remove"
+                    onClick={() => removeDeliveredItem(index)}
+                    aria-label="Eliminar elemento recibido"
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+              <div className="a-enviar-add-row">
+                <input
+                  type="text"
+                  className="a-enviar-add-nombre"
+                  placeholder="Nombre del elemento recibido"
+                  value={newDeliveredNombre}
+                  onChange={(e) => setNewDeliveredNombre(e.target.value)}
+                  onKeyDown={handleNewDeliveredItemKeyDown}
+                />
+                <input
+                  type="number"
+                  className="a-enviar-add-cantidad"
+                  min="1"
+                  placeholder="Cant."
+                  value={newDeliveredCantidad}
+                  onChange={(e) => setNewDeliveredCantidad(Number(e.target.value) || 1)}
+                  onKeyDown={handleNewDeliveredItemKeyDown}
+                />
+                <button type="button" className="ais-btn-small green a-enviar-add-btn" onClick={addDeliveredItem}>
+                  + Agregar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="campaign-panel campaign-shipment-panel">
+        <div className="campaign-panel-header">
+          <label>Envío y recepción de la campaña</label>
+        </div>
+        <div className="campaign-shipment-fields">
+          <div className="campaign-shipment-field">
+            <label htmlFor="campaign-status">Estado</label>
+            <select
+              id="campaign-status"
+              className="campaign-status-select"
+              value={campaignStatus}
+              onChange={handleShipmentStatusChange}
+            >
+              {Object.entries(CAMPAIGN_STATUS_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+          </div>
+          <div className="campaign-shipment-field">
+            <label htmlFor="campaign-shipment-date">Fecha de envío</label>
+            <input
+              id="campaign-shipment-date"
+              type="date"
+              value={formatDateForInput(campaign.fecha_envio)}
+              onChange={(e) => handleChange('fecha_envio', e.target.value || null)}
+            />
+          </div>
+          <div className="campaign-shipment-field">
+            <label htmlFor="campaign-shipment-reference">Referencia del envío</label>
+            <input
+              id="campaign-shipment-reference"
+              type="text"
+              maxLength={200}
+              placeholder="Guía, transporte o referencia"
+              value={getValue('referencia_envio')}
+              onChange={(e) => handleChange('referencia_envio', e.target.value)}
+            />
+          </div>
+          <div className="campaign-shipment-field campaign-receipt-field" aria-hidden="true">
+            <label htmlFor="campaign-receipt-date">Fecha de recepción</label>
+            <input
+              id="campaign-receipt-date"
+              type="date"
+              value={formatDateForInput(campaign.fecha_recepcion)}
+              onChange={(e) => handleChange('fecha_recepcion', e.target.value || null)}
+            />
+          </div>
         </div>
       </div>
 
@@ -313,7 +483,7 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
                     <p style="margin-bottom: 8px;"><strong>¿Eliminar campaña ${formatCampaignYearLabel(campaign.anio)}?</strong></p>
                     <p style="font-size: 13px; opacity: 0.85; margin-bottom: 12px;">
                       ⚠️ Se perderán <strong>todos los datos</strong> de esta campaña:
-                      tareas, elementos a enviar, tareas ejecutadas/pendientes y contactos.
+                      tareas, elementos planificados y recibidos, estado y datos del envío y recepción.
                     </p>
                     <p style="font-size: 12px; opacity: 0.7;">
                       Esta acción <strong>no se puede deshacer</strong>.
@@ -354,6 +524,18 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
       </div>
     </div>
   );
+};
+
+CampaignSummary.propTypes = {
+  campaigns: PropTypes.arrayOf(PropTypes.shape({
+    _id: PropTypes.string,
+    anio: PropTypes.number.isRequired
+  })),
+  onSave: PropTypes.func,
+  onAdd: PropTypes.func,
+  onDelete: PropTypes.func,
+  newYear: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
+  setNewYear: PropTypes.func.isRequired
 };
 
 export default CampaignSummary;
