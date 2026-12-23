@@ -3,9 +3,23 @@ import { useNavigate } from 'react-router-dom';
 import AuthContext from '../context/authContext';
 import config from '../config';
 import { notify, confirmAction } from '../utils/swal';
-import * as XLSX from 'xlsx';
+import { autoFitWorksheet, loadXlsx } from '../utils/excelExport';
 
 import '../styles/dashboardBaseAIS.css';
+
+const formatBaseUpdatedDate = (base) => {
+  const value = base.informacion_general_actualizada_en || base.updatedAt || base.createdAt;
+  if (!value) return '-';
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '-';
+
+  return date.toLocaleDateString('es-AR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric'
+  });
+};
 
 const DashboardBaseAIS = () => {
   const [bases, setBases] = useState([]);
@@ -281,9 +295,10 @@ const DashboardBaseAIS = () => {
   const exportBasesInfo = async () => {
     setExportLoading(true);
     try {
+      const XLSX = await loadXlsx();
       const aoa = [
-        ["Información de Bases AIS", "", "", "", "", ""],
-        ["Nombre de Base", "Descripción de la base", "Tipo de Base", "Contacto (Nombre y número)", "Sistema AIS tx", "Sistema AIS rx"],
+        ["Información de Bases AIS", "", "", "", "", "", ""],
+        ["Nombre de Base", "Descripción de la base", "Tipo de Base", "Contacto (Nombre y número)", "Sistema AIS tx", "Sistema AIS rx", "Última actualización"],
       ];
 
       bases.forEach(base => {
@@ -295,22 +310,14 @@ const DashboardBaseAIS = () => {
           contacto,
           base.descripcion_ais_tx || '',
           base.descripcion_ais_rx || '',
+          formatBaseUpdatedDate(base),
         ]);
       });
 
       const ws = XLSX.utils.aoa_to_sheet(aoa);
 
-      ws["!cols"] = [
-        { wpx: 200 },  // Nombre de Base
-        { wpx: 250 },  // Descripción de la base
-        { wpx: 100 },  // Tipo de Base
-        { wpx: 180 },  // Contacto
-        { wpx: 200 },  // Sistema AIS tx
-        { wpx: 200 },  // Sistema AIS rx
-      ];
-
       ws["!merges"] = [
-        { s: { r: 0, c: 0 }, e: { r: 0, c: 5 } },
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 6 } },
       ];
 
       // Style title cell
@@ -362,6 +369,8 @@ const DashboardBaseAIS = () => {
         }
       });
 
+      autoFitWorksheet(XLSX, ws);
+
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, `Bases_Informacion`);
 
@@ -385,6 +394,7 @@ const DashboardBaseAIS = () => {
 
     setExportLoading(true);
     try {
+      const XLSX = await loadXlsx();
       const items = await fetchCampaignsByYear(exportYear);
 
       if (items.length === 0) {
@@ -412,12 +422,6 @@ const DashboardBaseAIS = () => {
       });
 
       const ws = XLSX.utils.aoa_to_sheet(aoa);
-
-      ws["!cols"] = [
-        { wpx: 200 },  // Base
-        { wpx: 300 },  // Elemento a enviar
-        { wpx: 80 },   // Cantidad
-      ];
 
       ws["!merges"] = [
         { s: { r: 0, c: 0 }, e: { r: 0, c: 2 } },
@@ -468,6 +472,8 @@ const DashboardBaseAIS = () => {
           if (ws[cellRef]) ws[cellRef].s = rowStyle;
         });
       });
+
+      autoFitWorksheet(XLSX, ws);
 
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, `AEnviar_${exportYear}`);

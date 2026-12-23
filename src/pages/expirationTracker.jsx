@@ -4,7 +4,7 @@ import '../styles/expirationTracker.css';
 import AuthContext from '../context/authContext';
 import config from '../../src/config';
 import { notify, confirmAction } from '../utils/swal';
-import * as XLSX from 'xlsx';
+import { autoFitWorksheet, loadXlsx } from '../utils/excelExport';
 import { FiFile } from 'react-icons/fi';
 
 const emptyForm = (currentUser) => ({
@@ -351,7 +351,16 @@ const ExpirationTracker = () => {
     return 'Vencimientos';
   };
 
-  const generateExcelExport = () => {
+  const generateExcelExport = async () => {
+    let XLSX;
+    try {
+      XLSX = await loadXlsx();
+    } catch (error) {
+      console.error('Error al cargar la herramienta de exportación:', error);
+      notify('error', 'No se pudo cargar la herramienta de exportación.');
+      return;
+    }
+
     let itemsToExport = [...items].filter((item) => item.expirationDate);
 
     const today = new Date();
@@ -411,12 +420,6 @@ const getRowColor = (item) => {
 
     const ws = XLSX.utils.aoa_to_sheet(aoa);
 
-   ws["!cols"] = [
-     { wpx: 160 },
-     { wpx: 280 },
-     { wpx: 500 },
-    ];
-
     ws["!merges"] = [
       { s: { r: 0, c: 0 }, e: { r: 0, c: 2 } },
     ];
@@ -463,6 +466,8 @@ const getRowColor = (item) => {
         if (ws[cellRef]) ws[cellRef].s = rowStyle;
       });
     });
+
+    autoFitWorksheet(XLSX, ws);
 
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, title.substring(0, 31));
