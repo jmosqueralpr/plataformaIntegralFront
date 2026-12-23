@@ -1,9 +1,10 @@
-import { lazy, Suspense } from 'react';
-import { BrowserRouter as Router, Route, Routes, useLocation } from 'react-router-dom';
+import { lazy, Suspense, useContext, useEffect, useRef } from 'react';
+import { BrowserRouter as Router, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import Swal from 'sweetalert2';
 import Header from './components/header/header';
 import Footer from './components/footer';
 import Sidebar from './components/sidebar';
-import { AuthProvider } from './context/authContext'; //El contexto para usuarios.
+import AuthContext, { AuthProvider } from './context/authContext'; //El contexto para usuarios.
 import RouteChangeListener from './components/routeChangeListener';
 import ScrollToTop from './components/scrollToTop';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -44,9 +45,32 @@ const user = { name: 'Nuevo Usuario', loggedIn: 'True' };
 
 const AppLayout = () => {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { sessionExpired, dismissSessionExpired } = useContext(AuthContext);
+  const sessionExpiredModalShown = useRef(false);
   const isLoginRoute = location.pathname === '/';
   const isPasswordChangeRoute = location.pathname === '/change-password';
   const showChrome = !isLoginRoute && !isPasswordChangeRoute;
+
+  useEffect(() => {
+    if (!sessionExpired || sessionExpiredModalShown.current) return;
+    sessionExpiredModalShown.current = true;
+    navigate('/', { replace: true });
+
+    Swal.fire({
+      icon: 'warning',
+      title: 'La sesión se cerró',
+      text: 'Tu sesión venció. Volvé al login para ingresar nuevamente.',
+      confirmButtonText: 'Volver al login',
+      confirmButtonColor: '#2563eb',
+      allowOutsideClick: false,
+      allowEscapeKey: false
+    }).then(() => {
+      dismissSessionExpired();
+      sessionExpiredModalShown.current = false;
+      navigate('/', { replace: true });
+    });
+  }, [sessionExpired, dismissSessionExpired, navigate]);
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
