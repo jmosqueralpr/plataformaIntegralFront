@@ -10,6 +10,7 @@ import { FiFile } from 'react-icons/fi';
 const emptyForm = (currentUser) => ({
   title: '',
   description: '',
+  supplierData: '',
   expirationDate: '',
   expirationTime: '10:00',
   reminders: {
@@ -166,6 +167,7 @@ const ExpirationTracker = () => {
     const fields = [
       'title',
       'description',
+      'supplierData',
       'expirationDate',
       'expirationTime',
       'reminders',
@@ -226,6 +228,7 @@ const ExpirationTracker = () => {
     const payload = {
       title: selectedItem.title.trim(),
       description: selectedItem.description || '',
+      supplierData: selectedItem.supplierData || '',
       expirationDate: selectedItem.expirationDate,
       expirationTime: selectedItem.expirationTime || '10:00',
       reminders: {
@@ -588,6 +591,17 @@ const getRowColor = (item) => {
                   value={selectedItem.description || ''}
                   onChange={(e) => setSelectedItem({ ...selectedItem, description: e.target.value })}
                   placeholder="Información útil, responsable, detalle extra..."
+                />
+              </label>
+
+              <label className="field">
+                <span className="field-label">Datos del proveedor</span>
+                <input
+                  className="field-input"
+                  type="text"
+                  value={selectedItem.supplierData || ''}
+                  onChange={(e) => setSelectedItem({ ...selectedItem, supplierData: e.target.value })}
+                  placeholder="Nombre, contacto o referencia del proveedor"
                 />
               </label>
 
