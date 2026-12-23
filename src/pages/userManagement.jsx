@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { FiActivity, FiDownload, FiRefreshCw } from 'react-icons/fi';
 import Swal from 'sweetalert2';
 import { notify, confirmAction } from '../utils/swal';
 import config from '../config';
@@ -181,6 +182,7 @@ const UserManagement = () => {
   const [auditLogs, setAuditLogs] = useState([]);
   const [auditLoadError, setAuditLoadError] = useState('');
   const [isLoadingAudit, setIsLoadingAudit] = useState(true);
+  const [isExportingAudit, setIsExportingAudit] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -188,6 +190,8 @@ const UserManagement = () => {
   const [pageAccessSearch, setPageAccessSearch] = useState('');
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isAuditOpen, setIsAuditOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeletingId, setIsDeletingId] = useState(null);
@@ -219,6 +223,26 @@ const UserManagement = () => {
   useEffect(() => {
     setCurrentPage((page) => Math.min(page, Math.max(totalPages, 1)));
   }, [totalPages]);
+
+  useEffect(() => {
+    if (!isFormOpen && !isAuditOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape' && !isSubmitting) {
+        setIsFormOpen(false);
+        setIsAuditOpen(false);
+        setEditingId(null);
+        setForm(emptyForm);
+      }
+    };
+
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [isFormOpen, isAuditOpen, isSubmitting]);
 
   const fetchCurrentUser = useCallback(async () => {
     const response = await fetch(`${config.baseURL}/api/profile`, {
@@ -271,6 +295,29 @@ const UserManagement = () => {
     await loadAuditLogs();
   }, [loadUsers, loadAuditLogs]);
 
+  const openAuditModal = () => {
+    setIsFormOpen(false);
+    setIsAuditOpen(true);
+    loadAuditLogs();
+  };
+
+  const handleExportAuditPdf = async () => {
+    setIsExportingAudit(true);
+    try {
+      const { exportAuditLogPdf } = await import('../utils/exportAuditLogPdf');
+      const reportEvents = auditLogs.map((event) => ({
+        ...event,
+        actionLabel: AUDIT_ACTION_LABELS[event.action] || event.action,
+        detailsText: formatAuditDetails(event).replace(/→/g, '->').replace(/·/g, '|'),
+      }));
+      exportAuditLogPdf(reportEvents);
+    } catch (error) {
+      notify('error', error.message || 'No se pudo exportar la trazabilidad.');
+    } finally {
+      setIsExportingAudit(false);
+    }
+  };
+
   useEffect(() => {
     const bootstrap = async () => {
       try {
@@ -300,6 +347,14 @@ const UserManagement = () => {
   const resetForm = () => {
     setForm(emptyForm);
     setEditingId(null);
+    setIsFormOpen(false);
+  };
+
+  const openCreateUser = () => {
+    setForm(emptyForm);
+    setEditingId(null);
+    setIsAuditOpen(false);
+    setIsFormOpen(true);
   };
 
   const toggleExpand = (userId) => {
@@ -368,6 +423,8 @@ const UserManagement = () => {
       phone: user.phone || '',
       accessExpiresOn: user.accessExpiresOn || '',
     });
+    setIsAuditOpen(false);
+    setIsFormOpen(true);
   };
 
   const handleResetPassword = async (user) => {
@@ -583,6 +640,12 @@ const UserManagement = () => {
     return entry && typeof entry === 'object' ? entry.access !== false : entry !== false;
   };
 
+  const activeUsersCount = users.filter(
+    (user) => user.isActive !== false && user.accessDaysRemaining >= 0
+  ).length;
+  const disabledUsersCount = users.filter((user) => user.isActive === false).length;
+  const expiredUsersCount = users.filter((user) => user.accessDaysRemaining < 0).length;
+
   if (isLoading) {
     return (
       <div className="configuration-container">
@@ -624,102 +687,73 @@ const UserManagement = () => {
 
   return (
     <div className="configuration-container">
-      <header className="config-header">
+      <header className="config-header user-management-header">
         <div>
           <p className="config-kicker">Administración</p>
           <h1 className="config-page-title">Usuarios del sistema</h1>
+          <p className="config-header-description">Gestioná cuentas, permisos y períodos de acceso desde un solo lugar.</p>
         </div>
 
-        <button type="button" className="save-button secondary" onClick={() => navigate('/configuration')}>
-          Volver a perfil
-        </button>
+        <div className="config-header-actions user-management-header-actions">
+          <button type="button" className="save-button secondary" onClick={() => navigate('/configuration')}>
+            Volver a perfil
+          </button>
+          <button type="button" className="save-button secondary audit-open-button" onClick={openAuditModal}>
+            <FiActivity aria-hidden="true" />
+            Trazabilidad
+            <span className="audit-open-count">{auditLogs.length}</span>
+          </button>
+          <button type="button" className="save-button" onClick={openCreateUser}>
+            + Crear usuario
+          </button>
+        </div>
       </header>
 
-      <main className="configuration-main">
-        <section className="config-card">
-          <div className="config-card-header">
-            <div>
-              <p className="config-section-label">Gestión</p>
-              <h3>{editingId ? 'Editar usuario' : 'Crear usuario'}</h3>
-            </div>
+      <main className="configuration-main user-management-main">
+        <section className="user-stats-grid" aria-label="Resumen de usuarios">
+          <div className="user-stat-card">
+            <span className="user-stat-label">Total de usuarios</span>
+            <strong>{users.length}</strong>
+            <small>cuentas registradas</small>
           </div>
-
-          <form onSubmit={handleSubmit} className="user-form">
-            <div className="form-group">
-              <label htmlFor="user-username">Usuario</label>
-              <input id="user-username" name="username" value={form.username} onChange={handleChange} placeholder="Nombre de usuario" />
-
-              <label htmlFor="user-email">Email</label>
-              <input id="user-email" type="email" name="email" value={form.email} onChange={handleChange} placeholder="usuario@ejemplo.com" />
-
-              <label htmlFor="user-phone">Teléfono</label>
-              <input id="user-phone" name="phone" value={form.phone} onChange={handleChange} placeholder="+54 11 1234 5678" />
-
-              <label htmlFor="user-access-expires-on">Vencimiento de acceso (opcional)</label>
-              <input
-                id="user-access-expires-on"
-                type="date"
-                name="accessExpiresOn"
-                value={form.accessExpiresOn}
-                onChange={handleChange}
-              />
-              <small>El usuario podrá acceder hasta esa fecha. Dejalo vacío para no limitar el acceso.</small>
-
-              <label htmlFor="user-role">Rol</label>
-              <select id="user-role" name="role" value={form.role} onChange={handleChange} className="admin-select">
-                <option value="admin">Administrador</option>
-                {isSuperAdminRole(currentUser?.role) && <option value="superAdmin">Super admin</option>}
-                <option value="manager">Manager</option>
-                <option value="coordinator">Coordinador</option>
-                <option value="technician">Técnico</option>
-                <option value="user">Usuario</option>
-                <option value="guest">Invitado</option>
-              </select>
-            </div>
-
-            <div className="admin-action-row">
-              <button type="submit" className="save-button" disabled={isSubmitting}>
-                {isSubmitting ? 'Guardando...' : editingId ? 'Guardar cambios' : 'Crear usuario'}
-              </button>
-
-              {editingId && (
-                <button type="button" className="save-button secondary" onClick={resetForm}>
-                  Cancelar
-                </button>
-              )}
-            </div>
-          </form>
+          <div className="user-stat-card user-stat-active">
+            <span className="user-stat-label">Activos</span>
+            <strong>{activeUsersCount}</strong>
+            <small>con acceso habilitado</small>
+          </div>
+          <div className="user-stat-card user-stat-disabled">
+            <span className="user-stat-label">Deshabilitados</span>
+            <strong>{disabledUsersCount}</strong>
+            <small>sin acceso al sistema</small>
+          </div>
+          <div className="user-stat-card user-stat-expired">
+            <span className="user-stat-label">Acceso vencido</span>
+            <strong>{expiredUsersCount}</strong>
+            <small>requieren renovación</small>
+          </div>
         </section>
 
-        <section className="config-card">
-          <div className="config-card-header">
+        <section className="config-card user-directory-card">
+          <div className="config-card-header user-directory-header">
             <div>
               <p className="config-section-label">Listado</p>
               <h3>Usuarios registrados</h3>
-              <p>Desactivá cuentas para revocar el acceso sin borrar su historial. El borrado definitivo está reservado a superadministradores.</p>
+              <p>Desactivar conserva el historial; solo superadministradores pueden borrar definitivamente.</p>
             </div>
+            <span className="user-result-count">{filteredUsers.length} de {users.length} usuarios</span>
           </div>
 
-          <div className="user-search" style={{ marginBottom: 'var(--space-4)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-3)', width: '100%' }}>
+          <div className="user-filter-bar">
             <input
-              type="text"
+              type="search"
+              className="user-search-input"
               placeholder="Buscar por usuario o correo..."
               aria-label="Buscar por usuario o correo"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              style={{
-                flex: 1,
-                minWidth: 0,
-                padding: 'var(--space-2) var(--space-3)',
-                background: 'var(--color-bg-tertiary)',
-                border: '1px solid var(--color-border-default)',
-                borderRadius: 'var(--radius-lg)',
-                color: 'var(--color-text-primary)',
-                fontSize: 'var(--text-md)',
-              }}
             />
             <select
-              className="admin-select"
+              className="admin-select user-filter-select"
               aria-label="Filtrar por rol"
               value={roleFilter}
               onChange={(event) => setRoleFilter(event.target.value)}
@@ -734,7 +768,7 @@ const UserManagement = () => {
               <option value="guest">Invitado</option>
             </select>
             <select
-              className="admin-select"
+              className="admin-select user-filter-select"
               aria-label="Filtrar por estado"
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
@@ -756,6 +790,7 @@ const UserManagement = () => {
                 const targetRole = normalizeRole(user.role);
                 const isSuperAdmin = targetRole === 'superAdmin';
                 const isCurrentUser = currentUser?.id === user.id;
+                const isAccessExpired = user.accessDaysRemaining < 0;
                 const canEdit = !isSuperAdmin
                   && !isCurrentUser
                   && (isSuperAdminRole(currentUser.role) || targetRole !== 'admin');
@@ -770,121 +805,147 @@ const UserManagement = () => {
                 return (
                   <div key={user.id} className={`user-list-item ${isExpanded ? 'expanded' : ''}`}>
                     <div className="user-list-main">
-                      <button
-                        type="button"
-                        className="user-list-header"
-                        onClick={() => toggleExpand(user.id)}
-                        aria-expanded={isExpanded}
-                      >
-                        <span className="user-list-username">{user.username}</span>
-                        <span className={`user-list-chevron ${isExpanded ? 'open' : ''}`}>▾</span>
-                      </button>
+                      <div className="user-card-top">
+                        <div className="user-card-identity">
+                          <span className="user-avatar-initials" aria-hidden="true">
+                            {user.username.slice(0, 2).toUpperCase()}
+                          </span>
+                          <button
+                            type="button"
+                            className="user-list-header"
+                            onClick={() => toggleExpand(user.id)}
+                            aria-expanded={isExpanded}
+                            aria-controls={`user-details-${user.id}`}
+                          >
+                            <span className="user-list-username">{user.username}</span>
+                            <span className="user-card-email">{user.email}</span>
+                          </button>
+                        </div>
+                        <div className="user-card-side">
+                          <div className="user-meta">
+                            <span className={`role-pill ${isSuperAdmin ? 'role-superadmin' : ''}`}>{formatRole(user.role)}</span>
+                            <span className={`status-pill ${user.isActive === false ? 'status-inactive' : isAccessExpired ? 'status-expired' : ''}`}>
+                              {user.isActive === false ? 'Deshabilitado' : isAccessExpired ? 'Vencido' : 'Activo'}
+                            </span>
+                            {user.mustChangePassword && <span className="status-pill user-password-pending">Cambio pendiente</span>}
+                          </div>
+                          <button
+                            type="button"
+                            className="user-manage-button"
+                            onClick={() => toggleExpand(user.id)}
+                            aria-expanded={isExpanded}
+                            aria-controls={`user-details-${user.id}`}
+                          >
+                            {isExpanded ? 'Cerrar gestión' : 'Gestionar'}
+                            <span className={`user-list-chevron ${isExpanded ? 'open' : ''}`} aria-hidden="true">▾</span>
+                          </button>
+                        </div>
+                      </div>
 
                       {isExpanded && (
-                        <div className="user-list-detail">
+                        <div className="user-list-detail" id={`user-details-${user.id}`}>
                           <div className="user-main-info">
-                            <span>{user.email}</span>
                             <span>{getAccessPeriodLabel(user)}</span>
                           </div>
 
-                          <div className="user-access-toggle">
-                          <label className="access-toggle-label">
-                            <span className="access-toggle-text">Acceso general</span>
-                            <button
-                              type="button"
-                              className={`access-toggle-btn ${user.isActive === false ? 'active' : ''} ${!canEdit ? 'disabled' : ''}`}
-                              onClick={() => handleToggleAccess(user)}
-                              disabled={!canEdit || togglingId === user.id}
-                              title={!canEdit ? 'No tienes permisos para modificar este usuario' : user.isActive === false ? 'Habilitar acceso' : 'Deshabilitar acceso'}
-                              aria-label={user.isActive === false ? 'Habilitar acceso general' : 'Deshabilitar acceso general'}
-                            >
-                              {togglingId === user.id ? <span className="toggle-loading">…</span> : null}
-                            </button>
-                          </label>
-                        </div>
-
-                        <div className="user-page-access">
-                          <div className="page-access-header">Acceso por página</div>
-                          <div className="user-search" style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)', marginBottom: 'var(--space-3)' }}>
-                            <input
-                              type="search"
-                              aria-label={`Buscar permisos de ${user.username}`}
-                              placeholder="Buscar página..."
-                              value={pageAccessSearch}
-                              onChange={(event) => setPageAccessSearch(event.target.value)}
-                            />
-                            {PAGE_ACCESS_PROFILES.map((profile) => (
+                          <div className="admin-action-row compact-actions user-account-actions">
+                            {canEdit && (
+                              <button type="button" className="save-button secondary" onClick={() => handleEdit(user)}>
+                                Editar
+                              </button>
+                            )}
+                            {canEdit && (
                               <button
-                                key={profile.key}
                                 type="button"
                                 className="save-button secondary"
-                                onClick={() => handleApplyPermissionProfile(user, profile.key)}
-                                disabled={!canEdit || applyingProfileId === user.id}
+                                onClick={() => handleResetPassword(user)}
+                                disabled={resettingPasswordId === user.id}
                               >
-                                {applyingProfileId === user.id ? 'Aplicando…' : `Perfil ${profile.label}`}
+                                {resettingPasswordId === user.id ? 'Generando…' : 'Restablecer contraseña'}
                               </button>
-                            ))}
+                            )}
+                            {canEdit && isSuperAdminRole(currentUser?.role) && !isSuperAdmin && (
+                              <button
+                                type="button"
+                                className="delete-button"
+                                onClick={() => handleDelete(user.id, user.username)}
+                                disabled={isDeletingId === user.id}
+                              >
+                                {isDeletingId === user.id ? 'Eliminando...' : 'Borrar definitivamente'}
+                              </button>
+                            )}
+                            {!canEdit && <span className="no-permissions-badge">Sin permisos</span>}
                           </div>
-                          <div className="page-access-grid">
-                            {visiblePages.map((page) => {
-                              const pageAccess = getPageAccess(user, page.key);
-                              const isDisabled = !canEdit || isSuperAdmin || isCurrentUser;
-                              const toggleId = `${user.id}:${page.key}`;
 
-                              return (
-                                <div key={page.key} className="page-access-item">
-                                  <span className="page-access-label" title={page.label}>
-                                    {page.label}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    className={`page-toggle-btn ${pageAccess ? 'active' : ''} ${isDisabled ? 'disabled' : ''}`}
-                                    onClick={() => handleTogglePageAccess(user, page.key)}
-                                    disabled={isDisabled || pageToggling[toggleId]}
-                                    title={isDisabled ? 'No tienes permisos para modificar este acceso' : pageAccess ? 'Deshabilitar acceso' : 'Habilitar acceso'}
-                                    aria-label={pageAccess ? `Deshabilitar acceso a ${page.label}` : `Habilitar acceso a ${page.label}`}
-                                  >
-                                    {pageToggling[toggleId] ? <span className="toggle-loading">…</span> : null}
-                                  </button>
-                                </div>
-                              );
-                            })}
-                            {visiblePages.length === 0 && <span>No se encontraron páginas.</span>}
+                          <div className="user-access-toggle">
+                            <div className="access-toggle-label">
+                              <span className="access-toggle-text">Acceso general</span>
+                              <button
+                                type="button"
+                                className={`access-toggle-btn ${user.isActive === false ? 'active' : ''} ${!canEdit ? 'disabled' : ''}`}
+                                onClick={() => handleToggleAccess(user)}
+                                disabled={!canEdit || togglingId === user.id}
+                                title={!canEdit ? 'No tienes permisos para modificar este usuario' : user.isActive === false ? 'Habilitar acceso' : 'Deshabilitar acceso'}
+                                aria-label={user.isActive === false ? 'Habilitar acceso general' : 'Deshabilitar acceso general'}
+                                aria-pressed={user.isActive !== false}
+                              >
+                                {togglingId === user.id ? <span className="toggle-loading">…</span> : null}
+                              </button>
+                            </div>
                           </div>
-                        </div>
 
-                        <div className="admin-action-row compact-actions">
-                          {canEdit && (
-                            <button type="button" className="save-button secondary" onClick={() => handleEdit(user)}>
-                              Editar
-                            </button>
-                          )}
-                          {canEdit && (
-                            <button
-                              type="button"
-                              className="save-button secondary"
-                              onClick={() => handleResetPassword(user)}
-                              disabled={resettingPasswordId === user.id}
-                            >
-                              {resettingPasswordId === user.id ? 'Generando…' : 'Restablecer contraseña'}
-                            </button>
-                          )}
-                          {canEdit && isSuperAdminRole(currentUser?.role) && !isSuperAdmin && (
-                            <button type="button" className="delete-button" onClick={() => handleDelete(user.id, user.username)} disabled={isDeletingId === user.id}>
-                              {isDeletingId === user.id ? 'Eliminando...' : 'Borrar definitivamente'}
-                            </button>
-                          )}
-                          {!canEdit && <span className="no-permissions-badge">Sin permisos</span>}
+                          <div className="user-page-access">
+                            <div className="page-access-header">Acceso por página</div>
+                            <div className="user-search">
+                              <input
+                                type="search"
+                                aria-label={`Buscar permisos de ${user.username}`}
+                                placeholder="Buscar página..."
+                                value={pageAccessSearch}
+                                onChange={(event) => setPageAccessSearch(event.target.value)}
+                              />
+                              {PAGE_ACCESS_PROFILES.map((profile) => (
+                                <button
+                                  key={profile.key}
+                                  type="button"
+                                  className="save-button secondary"
+                                  onClick={() => handleApplyPermissionProfile(user, profile.key)}
+                                  disabled={!canEdit || applyingProfileId === user.id}
+                                >
+                                  {applyingProfileId === user.id ? 'Aplicando…' : `Perfil ${profile.label}`}
+                                </button>
+                              ))}
+                            </div>
+                            <div className="page-access-grid">
+                              {visiblePages.map((page) => {
+                                const pageAccess = getPageAccess(user, page.key);
+                                const isDisabled = !canEdit || isSuperAdmin || isCurrentUser;
+                                const toggleId = `${user.id}:${page.key}`;
+
+                                return (
+                                  <div key={page.key} className="page-access-item">
+                                    <span className="page-access-label" title={page.label}>
+                                      {page.label}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      className={`page-toggle-btn ${pageAccess ? 'active' : ''} ${isDisabled ? 'disabled' : ''}`}
+                                      onClick={() => handleTogglePageAccess(user, page.key)}
+                                      disabled={isDisabled || pageToggling[toggleId]}
+                                      title={isDisabled ? 'No tienes permisos para modificar este acceso' : pageAccess ? 'Deshabilitar acceso' : 'Habilitar acceso'}
+                                      aria-label={pageAccess ? `Deshabilitar acceso a ${page.label}` : `Habilitar acceso a ${page.label}`}
+                                    >
+                                      {pageToggling[toggleId] ? <span className="toggle-loading">…</span> : null}
+                                    </button>
+                                  </div>
+                                );
+                              })}
+                              {visiblePages.length === 0 && <span>No se encontraron páginas.</span>}
+                            </div>
+                          </div>
+
                         </div>
-                      </div>
-                    )}
-                    </div>
-                    <div className="user-meta">
-                      <span className={`role-pill ${isSuperAdmin ? 'role-superadmin' : ''}`}>{formatRole(user.role)}</span>
-                      <span className={`status-pill ${user.isActive === false ? 'status-inactive' : ''}`}>
-                        {user.isActive === false ? 'Deshabilitado' : 'Activo'}
-                      </span>
-                      {user.mustChangePassword && <span className="status-pill">Cambio pendiente</span>}
+                      )}
                     </div>
                   </div>
                 );
@@ -914,54 +975,217 @@ const UserManagement = () => {
           )}
         </section>
 
-        <section className="config-card">
-          <div className="config-card-header">
-            <div>
-              <p className="config-section-label">Trazabilidad</p>
-              <h3>Actividad administrativa</h3>
-              <p>Últimos 50 cambios de usuarios y permisos. Las contraseñas no se registran.</p>
-            </div>
-            <button type="button" className="save-button secondary" onClick={loadAuditLogs} disabled={isLoadingAudit}>
-              {isLoadingAudit ? 'Cargando…' : 'Actualizar historial'}
-            </button>
-          </div>
-
-          {auditLoadError ? (
-            <div className="empty-state-card no-border" role="alert">
-              <p>{auditLoadError}</p>
-            </div>
-          ) : isLoadingAudit ? (
-            <div className="empty-state-card no-border">
-              <p>Cargando historial…</p>
-            </div>
-          ) : auditLogs.length === 0 ? (
-            <div className="empty-state-card no-border">
-              <p>No hay acciones administrativas registradas.</p>
-            </div>
-          ) : (
-            <div className="user-list">
-              {auditLogs.map((event) => (
-                <div key={event.id} className="user-list-item">
-                  <div className="user-list-main">
-                    <div className="user-main-info">
-                      <strong>{AUDIT_ACTION_LABELS[event.action] || event.action}</strong>
-                      <span>
-                        {event.actorUsername} → {event.targetUsername || 'usuario eliminado'}
-                      </span>
-                      <span>{formatAuditDetails(event)}</span>
-                    </div>
-                  </div>
-                  <div className="user-meta">
-                    <time dateTime={event.createdAt}>
-                      {new Date(event.createdAt).toLocaleString('es-AR')}
-                    </time>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
       </main>
+
+      {isFormOpen && (
+        <div
+          className="user-modal-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !isSubmitting) resetForm();
+          }}
+        >
+          <section
+            className="user-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="user-form-title"
+          >
+            <header className="user-modal-header">
+              <div>
+                <p className="config-section-label">{editingId ? 'Editar cuenta' : 'Nueva cuenta'}</p>
+                <h2 id="user-form-title">{editingId ? 'Editar usuario' : 'Crear usuario'}</h2>
+                <p>Completá los datos básicos y definí el rol y la vigencia de acceso.</p>
+              </div>
+              <button
+                type="button"
+                className="user-modal-close"
+                onClick={resetForm}
+                disabled={isSubmitting}
+                aria-label="Cerrar formulario"
+              >
+                ×
+              </button>
+            </header>
+
+            <form onSubmit={handleSubmit} className="user-modal-form">
+              <div className="user-modal-body">
+                <div className="user-modal-grid">
+                  <label className="user-modal-field">
+                    <span>Usuario</span>
+                    <input
+                      name="username"
+                      autoComplete="username"
+                      value={form.username}
+                      onChange={handleChange}
+                      placeholder="Nombre de usuario"
+                      required
+                    />
+                  </label>
+
+                  <label className="user-modal-field">
+                    <span>Email</span>
+                    <input
+                      type="email"
+                      name="email"
+                      autoComplete="email"
+                      value={form.email}
+                      onChange={handleChange}
+                      placeholder="usuario@ejemplo.com"
+                      required
+                    />
+                  </label>
+
+                  <label className="user-modal-field">
+                    <span>Teléfono <small>Opcional</small></span>
+                    <input
+                      name="phone"
+                      autoComplete="tel"
+                      value={form.phone}
+                      onChange={handleChange}
+                      placeholder="+54 11 1234 5678"
+                    />
+                  </label>
+
+                  <label className="user-modal-field">
+                    <span>Rol</span>
+                    <select name="role" value={form.role} onChange={handleChange}>
+                      <option value="admin">Administrador</option>
+                      {isSuperAdminRole(currentUser?.role) && <option value="superAdmin">Super admin</option>}
+                      <option value="manager">Manager</option>
+                      <option value="coordinator">Coordinador</option>
+                      <option value="technician">Técnico</option>
+                      <option value="user">Usuario</option>
+                      <option value="guest">Invitado</option>
+                    </select>
+                  </label>
+
+                  <label className="user-modal-field user-modal-field-full">
+                    <span>Vencimiento de acceso <small>Opcional</small></span>
+                    <input
+                      type="date"
+                      name="accessExpiresOn"
+                      value={form.accessExpiresOn}
+                      onChange={handleChange}
+                    />
+                    <small>Dejalo vacío para que el acceso no tenga fecha de vencimiento.</small>
+                  </label>
+                </div>
+              </div>
+
+              <footer className="user-modal-footer">
+                <button type="button" className="save-button secondary" onClick={resetForm} disabled={isSubmitting}>
+                  Cancelar
+                </button>
+                <button type="submit" className="save-button" disabled={isSubmitting}>
+                  {isSubmitting ? 'Guardando…' : editingId ? 'Guardar cambios' : 'Crear usuario'}
+                </button>
+              </footer>
+            </form>
+          </section>
+        </div>
+      )}
+
+      {isAuditOpen && (
+        <div
+          className="user-modal-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setIsAuditOpen(false);
+          }}
+        >
+          <section
+            className="user-modal audit-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="user-audit-title"
+          >
+            <header className="user-modal-header audit-modal-header">
+              <div>
+                <p className="config-section-label">Trazabilidad</p>
+                <h2 id="user-audit-title">Actividad administrativa</h2>
+                <p>Historial de cambios en cuentas, accesos y permisos. Las contraseñas no se registran.</p>
+              </div>
+              <div className="audit-modal-actions">
+                <button
+                  type="button"
+                  className="save-button secondary"
+                  onClick={loadAuditLogs}
+                  disabled={isLoadingAudit}
+                >
+                  <FiRefreshCw aria-hidden="true" />
+                  {isLoadingAudit ? 'Cargando…' : 'Actualizar'}
+                </button>
+                <button
+                  type="button"
+                  className="save-button"
+                  onClick={handleExportAuditPdf}
+                  disabled={isLoadingAudit || isExportingAudit || auditLogs.length === 0}
+                >
+                  <FiDownload aria-hidden="true" />
+                  {isExportingAudit ? 'Preparando PDF…' : 'Exportar PDF'}
+                </button>
+                <button
+                  type="button"
+                  className="user-modal-close"
+                  onClick={() => setIsAuditOpen(false)}
+                  aria-label="Cerrar trazabilidad"
+                >
+                  ×
+                </button>
+              </div>
+            </header>
+
+            <div className="user-modal-body audit-modal-body">
+              <div className="audit-summary-bar">
+                <span className="audit-summary-mark"><FiActivity aria-hidden="true" /></span>
+                <div>
+                  <strong>{auditLogs.length} {auditLogs.length === 1 ? 'registro' : 'registros'}</strong>
+                  <span>Se muestran las acciones administrativas más recientes.</span>
+                </div>
+              </div>
+
+              {auditLoadError ? (
+                <div className="audit-empty-state" role="alert">
+                  <strong>No se pudo cargar el historial</strong>
+                  <p>{auditLoadError}</p>
+                </div>
+              ) : isLoadingAudit ? (
+                <div className="audit-empty-state" role="status">
+                  <strong>Cargando actividad…</strong>
+                  <p>Estamos buscando los cambios administrativos recientes.</p>
+                </div>
+              ) : auditLogs.length === 0 ? (
+                <div className="audit-empty-state">
+                  <strong>Todavía no hay actividad registrada</strong>
+                  <p>Los cambios de usuarios y permisos aparecerán en este historial.</p>
+                </div>
+              ) : (
+                <div className="audit-log-list" role="list">
+                  {auditLogs.map((event) => (
+                    <article key={event.id} className="audit-log-card" role="listitem">
+                      <div className="audit-log-topline">
+                        <span className="audit-action-pill">
+                          {AUDIT_ACTION_LABELS[event.action] || event.action}
+                        </span>
+                        <time dateTime={event.createdAt}>
+                          {new Date(event.createdAt).toLocaleString('es-AR')}
+                        </time>
+                      </div>
+                      <div className="audit-log-parties">
+                        <strong>{event.actorUsername}</strong>
+                        <span aria-hidden="true">→</span>
+                        <strong>{event.targetUsername || 'usuario eliminado'}</strong>
+                      </div>
+                      {formatAuditDetails(event) && (
+                        <p className="audit-log-details">{formatAuditDetails(event)}</p>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 };
