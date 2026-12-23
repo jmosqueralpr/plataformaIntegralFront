@@ -1,4 +1,4 @@
-import { useState, useEffect, useContext } from 'react';
+import { useState, useEffect, useContext, useRef } from 'react';
 import TaskCard from '../components/TaskCard';
 import '../styles/taskManager.css';
 import AuthContext from '../context/authContext';
@@ -24,6 +24,7 @@ const priorityRank = {
 };
 
 const VALID_STATUSES = ['No iniciada', 'En proceso', 'Finalizada'];
+const TASK_PHOTO_ACCEPT = '.jpg,.jpeg,.png,.webp';
 
 const normalizeStatus = (status) => {
   if (status === 'En curso') return 'En proceso';
@@ -47,6 +48,12 @@ const TaskManager = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('Todos');
   const [priorityFilter, setPriorityFilter] = useState('Todas');
+  const [photoUrls, setPhotoUrls] = useState({});
+  const [pendingPhotos, setPendingPhotos] = useState([]);
+  const [pendingPhotoUrls, setPendingPhotoUrls] = useState([]);
+  const [selectedPhoto, setSelectedPhoto] = useState(null);
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
+  const taskPhotoInputRef = useRef(null);
 
   const getDefaultTask = () => ({
     id: null,
@@ -61,6 +68,7 @@ const TaskManager = () => {
     notifyAssignedDate: getLocalDateString(),
     status: 'No iniciada',
     importance: 'Media',
+    photos: [],
   });
 
   const searchAssignedUsers = async () => {
@@ -123,6 +131,63 @@ const TaskManager = () => {
     };
   }, [selectedTask]);
 
+  useEffect(() => {
+    let active = true;
+    const objectUrls = [];
+    const photos = selectedTask?.photos || [];
+
+    const loadPhotoContent = async () => {
+      const entries = await Promise.all(photos.map(async (photo) => {
+        try {
+          const response = await fetch(
+            `${config.baseURL}/api/task/${selectedTask._id}/photos/${photo._id}/content`,
+            { credentials: 'include' }
+          );
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const objectUrl = URL.createObjectURL(await response.blob());
+          objectUrls.push(objectUrl);
+          return [photo._id, objectUrl];
+        } catch (error) {
+          console.error(`No se pudo cargar la imagen ${photo.originalName}:`, error);
+          return null;
+        }
+      }));
+
+      if (active) {
+        setPhotoUrls(Object.fromEntries(entries.filter(Boolean)));
+        if (entries.some((entry) => !entry)) {
+          notify('warning', 'No se pudieron mostrar algunas imágenes de la tarea.');
+        }
+      } else {
+        objectUrls.forEach((objectUrl) => URL.revokeObjectURL(objectUrl));
+      }
+    };
+
+    setPhotoUrls({});
+    if (selectedTask?._id && photos.length) loadPhotoContent();
+
+    return () => {
+      active = false;
+      objectUrls.forEach((objectUrl) => URL.revokeObjectURL(objectUrl));
+    };
+  }, [selectedTask?._id, selectedTask?.photos]);
+
+  useEffect(() => {
+    const objectUrls = pendingPhotos.map((file) => URL.createObjectURL(file));
+    setPendingPhotoUrls(objectUrls);
+    return () => objectUrls.forEach((objectUrl) => URL.revokeObjectURL(objectUrl));
+  }, [pendingPhotos]);
+
+  useEffect(() => {
+    if (!selectedPhoto) return undefined;
+
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setSelectedPhoto(null);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [selectedPhoto]);
+
   const getTaskDueValue = (task) => {
     if (!task?.notifyAssignedDate) return Number.MAX_SAFE_INTEGER;
 
@@ -180,19 +245,100 @@ const TaskManager = () => {
     (selectedTask.id === null || selectedTask._id === undefined || selectedTask._id === null);
 
   const openModal = (task) => {
+    setPendingPhotos([]);
+    setSelectedPhoto(null);
     setSelectedTask(
       task
         ? {
             ...task,
             status: normalizeStatus(task.status),
             assignedTo: Array.isArray(task.assignedTo) ? task.assignedTo : [],
+            photos: Array.isArray(task.photos) ? task.photos : [],
           }
         : getDefaultTask()
     );
   };
 
   const closeModal = () => {
+    setPendingPhotos([]);
+    setSelectedPhoto(null);
     setSelectedTask(null);
+  };
+
+  const uploadTaskPhotos = async (taskId, files, showSuccess = true) => {
+    const selectedFiles = Array.from(files || []);
+    if (!selectedFiles.length) return true;
+
+    const formData = new FormData();
+    selectedFiles.forEach((file) => formData.append('photos', file));
+    setUploadingPhotos(true);
+
+    try {
+      const response = await fetch(`${config.baseURL}/api/task/${taskId}/photos`, {
+        method: 'POST',
+        credentials: 'include',
+        body: formData
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'No se pudieron guardar las imágenes.');
+
+      setSelectedTask((previous) => (
+        previous?._id === taskId ? { ...previous, photos: data.photos } : previous
+      ));
+      setResults((previous) => previous.map((task) => (
+        task._id === taskId ? { ...task, photos: data.photos } : task
+      )));
+      setPendingPhotos((previous) => previous.filter((file) => !selectedFiles.includes(file)));
+
+      if (data.cleanupWarning) {
+        notify('warning', data.cleanupWarning);
+      } else if (showSuccess) {
+        notify('success', selectedFiles.length === 1 ? 'Imagen cargada correctamente.' : 'Imágenes cargadas correctamente.');
+      }
+      return true;
+    } catch (error) {
+      console.error('Error al subir imágenes de la tarea:', error);
+      return false;
+    } finally {
+      setUploadingPhotos(false);
+    }
+  };
+
+  const handleTaskPhotoSelection = async (event) => {
+    const files = Array.from(event.target.files || []);
+    event.target.value = '';
+    if (!files.length) return;
+
+    if (files.length > 10 || (!selectedTask?._id && pendingPhotos.length + files.length > 10)) {
+      notify('warning', 'Podés agregar hasta 10 imágenes por vez y hasta 10 antes de crear la tarea.');
+      return;
+    }
+
+    const invalidFile = files.find((file) => (
+      !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
+      || file.size > 10 * 1024 * 1024
+    ));
+    if (invalidFile) {
+      notify('error', 'Usá imágenes JPG, PNG o WebP de hasta 10 MB cada una.');
+      return;
+    }
+
+    if (selectedTask?._id) {
+      const uploaded = await uploadTaskPhotos(selectedTask._id, files);
+      if (!uploaded) {
+        setPendingPhotos(files);
+        notify('error', 'No se pudieron subir las imágenes. Podés reintentarlo desde la galería.');
+      }
+      return;
+    }
+
+    setPendingPhotos((previous) => [...previous, ...files]);
+  };
+
+  const retryPendingPhotoUpload = async () => {
+    if (!selectedTask?._id || !pendingPhotos.length) return;
+    const uploaded = await uploadTaskPhotos(selectedTask._id, pendingPhotos);
+    if (!uploaded) notify('error', 'No se pudieron subir las imágenes. Intentá nuevamente.');
   };
 
   const addAssignedUser = () => {
@@ -248,8 +394,18 @@ const TaskManager = () => {
         throw new Error(`Error ${response.status}: ${response.statusText}`);
       }
 
-      const newTask = await response.json();
+      const newTask = { ...(await response.json()), photos: [] };
       setResults((prevResults) => [newTask, ...prevResults]);
+      setSelectedTask(newTask);
+
+      if (pendingPhotos.length) {
+        const photosUploaded = await uploadTaskPhotos(newTask._id, pendingPhotos, false);
+        if (!photosUploaded) {
+          notify('warning', 'La tarea se creó; las imágenes quedaron pendientes. Podés reintentarlo desde la galería.');
+          return;
+        }
+      }
+
       closeModal();
       notify('success', 'Tarea creada correctamente');
     } catch (error) {
@@ -268,6 +424,37 @@ const TaskManager = () => {
       confirmButtonColor: '#dc2626',
       cancelButtonColor: '#6b7280',
     }).then((result) => result.isConfirmed);
+
+  const deleteTaskPhoto = async (photo) => {
+    const confirmed = await confirmAction(`¿Eliminar la imagen "${photo.originalName}"?`);
+    if (!confirmed) return;
+
+    try {
+      const response = await fetch(
+        `${config.baseURL}/api/task/${selectedTask._id}/photos/${photo._id}`,
+        {
+          method: 'DELETE',
+          credentials: 'include'
+        }
+      );
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'No se pudo eliminar la imagen.');
+
+      setSelectedTask((previous) => (
+        previous?._id === selectedTask._id ? { ...previous, photos: data.photos } : previous
+      ));
+      setResults((previous) => previous.map((task) => (
+        task._id === selectedTask._id ? { ...task, photos: data.photos } : task
+      )));
+      setSelectedPhoto((previous) => (previous?._id === photo._id ? null : previous));
+
+      if (data.cleanupWarning) notify('warning', data.cleanupWarning);
+      else notify('success', 'Imagen eliminada correctamente.');
+    } catch (error) {
+      notify('error', error.message || 'No se pudo eliminar la imagen.');
+      console.error('Error al eliminar imagen de tarea:', error);
+    }
+  };
 
   const updateTask = async () => {
     if (!selectedTask || !selectedTask._id) {
@@ -311,6 +498,16 @@ const TaskManager = () => {
       setResults((prevResults) =>
         prevResults.map((task) => (task._id === updatedTask._id ? updatedTask : task))
       );
+      setSelectedTask(updatedTask);
+
+      if (pendingPhotos.length) {
+        const photosUploaded = await uploadTaskPhotos(updatedTask._id, pendingPhotos, false);
+        if (!photosUploaded) {
+          notify('warning', 'Los cambios se guardaron; las imágenes siguen pendientes. Podés reintentarlo desde la galería.');
+          return;
+        }
+      }
+
       closeModal();
       notify('success', 'Tarea actualizada correctamente');
     } catch (error) {
@@ -337,9 +534,11 @@ const TaskManager = () => {
         throw new Error(error.message || `Error ${response.status}`);
       }
 
+      const data = await response.json();
       setResults((prevResults) => prevResults.filter((task) => task._id !== taskId));
       closeModal();
-      notify('success', 'Tarea eliminada');
+      if (data.cleanupWarning) notify('warning', data.cleanupWarning);
+      else notify('success', 'Tarea eliminada');
     } catch (error) {
       notify('error', 'No se pudo eliminar la tarea');
       console.error('Error al eliminar la tarea:', error);
@@ -387,6 +586,20 @@ const TaskManager = () => {
       console.error('Error al cambiar el estado:', error);
     }
   };
+
+  const taskPhotos = Array.isArray(selectedTask?.photos) ? selectedTask.photos : [];
+  const selectedPhotoUrl = selectedPhoto?.pendingFile
+    ? pendingPhotoUrls[pendingPhotos.indexOf(selectedPhoto.pendingFile)]
+    : selectedPhoto
+      ? photoUrls[selectedPhoto._id]
+      : '';
+  const photoActionLabel = uploadingPhotos
+    ? 'Subiendo…'
+    : selectedTask?._id && pendingPhotos.length
+      ? 'Reintentar carga'
+      : pendingPhotos.length
+        ? 'Agregar más'
+        : 'Agregar imágenes';
 
   return (
     <div className="task-manager-container">
@@ -536,7 +749,15 @@ const TaskManager = () => {
                 <div className="modal-tag">{isNewTask ? 'Nueva' : 'Editar'}</div>
                 <h3 className="task-modal-title">{selectedTask.title || 'Nueva tarea'}</h3>
               </div>
-              <button type="button" className="task-modal-close" onClick={closeModal} aria-label="Cerrar">×</button>
+              <button
+                type="button"
+                className="task-modal-close"
+                onClick={closeModal}
+                aria-label="Cerrar"
+                disabled={uploadingPhotos}
+              >
+                ×
+              </button>
             </div>
 
             <div className="task-modal-body">
@@ -696,26 +917,156 @@ const TaskManager = () => {
                     </button>
                   </div>
                 </div>
+
+                <section className="task-photo-gallery field-full" aria-label="Galería de imágenes de la tarea">
+                  <div className="task-photo-gallery-header">
+                    <div>
+                      <h4>Imágenes adjuntas</h4>
+                      <span>{taskPhotos.length + pendingPhotos.length} {taskPhotos.length + pendingPhotos.length === 1 ? 'imagen' : 'imágenes'}</span>
+                    </div>
+                    <input
+                      ref={taskPhotoInputRef}
+                      className="task-photo-file-input"
+                      type="file"
+                      accept={TASK_PHOTO_ACCEPT}
+                      multiple
+                      disabled={uploadingPhotos}
+                      onChange={handleTaskPhotoSelection}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => (
+                        selectedTask?._id && pendingPhotos.length
+                          ? retryPendingPhotoUpload()
+                          : taskPhotoInputRef.current?.click()
+                      )}
+                      disabled={uploadingPhotos}
+                    >
+                      {photoActionLabel}
+                    </button>
+                  </div>
+                  <p className="task-photo-gallery-hint">
+                    JPG, PNG o WebP; hasta 10 MB por imagen.
+                    {!selectedTask?._id && ' Se cargarán al crear la tarea.'}
+                  </p>
+
+                  <div className="task-photo-grid">
+                    {taskPhotos.map((photo) => (
+                      <article className="task-photo-item" key={photo._id}>
+                        <button
+                          type="button"
+                          className="task-photo-thumbnail"
+                          onClick={() => setSelectedPhoto(photo)}
+                          disabled={!photoUrls[photo._id]}
+                          aria-label={`Ver imagen: ${photo.originalName}`}
+                        >
+                          {photoUrls[photo._id]
+                            ? <img src={photoUrls[photo._id]} alt={photo.originalName} />
+                            : <span>Cargando…</span>}
+                        </button>
+                        <span className="task-photo-name" title={photo.originalName}>{photo.originalName}</span>
+                        <button
+                          type="button"
+                          className="task-photo-remove"
+                          onClick={() => deleteTaskPhoto(photo)}
+                          aria-label={`Eliminar imagen ${photo.originalName}`}
+                          disabled={uploadingPhotos}
+                        >
+                          ×
+                        </button>
+                      </article>
+                    ))}
+
+                    {pendingPhotos.map((file, index) => (
+                      <article className="task-photo-item is-pending" key={`${file.name}-${index}`}>
+                        <button
+                          type="button"
+                          className="task-photo-thumbnail"
+                          onClick={() => setSelectedPhoto({ originalName: file.name, pendingFile: file })}
+                          disabled={!pendingPhotoUrls[index]}
+                          aria-label={`Ver imagen pendiente: ${file.name}`}
+                        >
+                          {pendingPhotoUrls[index]
+                            ? <img src={pendingPhotoUrls[index]} alt={file.name} />
+                            : <span>Preparando…</span>}
+                        </button>
+                        <span className="task-photo-name" title={file.name}>{file.name}</span>
+                        <button
+                          type="button"
+                          className="task-photo-remove"
+                          onClick={() => setPendingPhotos((previous) => previous.filter((_, photoIndex) => photoIndex !== index))}
+                          aria-label={`Quitar imagen pendiente ${file.name}`}
+                          disabled={uploadingPhotos}
+                        >
+                          ×
+                        </button>
+                      </article>
+                    ))}
+
+                    {!taskPhotos.length && !pendingPhotos.length && (
+                      <div className="task-photo-empty">Todavía no hay imágenes adjuntas.</div>
+                    )}
+                  </div>
+                </section>
               </div>
             </div>
 
             <div className="task-modal-footer">
-              <button type="button" className="btn btn-elevated btn-elevated-secondary" onClick={closeModal}>
+              <button
+                type="button"
+                className="btn btn-elevated btn-elevated-secondary"
+                onClick={closeModal}
+                disabled={uploadingPhotos}
+              >
                 Cancelar
               </button>
-              <button type="button" className="btn btn-elevated btn-elevated-success" onClick={handleUpdateCreate}>
-                {isNewTask ? 'Crear tarea' : 'Guardar cambios'}
+              <button
+                type="button"
+                className="btn btn-elevated btn-elevated-success"
+                onClick={handleUpdateCreate}
+                disabled={uploadingPhotos}
+              >
+                {uploadingPhotos ? 'Subiendo imágenes…' : isNewTask ? 'Crear tarea' : 'Guardar cambios'}
               </button>
               {selectedTask?._id && (
                 <button
                   type="button"
                   className="btn btn-elevated btn-elevated-danger"
                   onClick={() => deleteTask(selectedTask._id)}
+                  disabled={uploadingPhotos}
                 >
                   Eliminar tarea
                 </button>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {selectedPhoto && (
+        <div
+          className="task-photo-viewer"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Imagen ${selectedPhoto.originalName}`}
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setSelectedPhoto(null);
+          }}
+        >
+          <div className="task-photo-viewer-content">
+            <div className="task-photo-viewer-header">
+              <span title={selectedPhoto.originalName}>{selectedPhoto.originalName}</span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-icon"
+                onClick={() => setSelectedPhoto(null)}
+                aria-label="Cerrar imagen"
+              >
+                ×
+              </button>
+            </div>
+            <img src={selectedPhotoUrl} alt={selectedPhoto.originalName} />
           </div>
         </div>
       )}
