@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import '../styles/dashboard.css';
 import { DashboardCard } from '../components/dashboardCard';
 import AuthContext from '../context/authContext';
@@ -20,17 +20,52 @@ const dashboardTips = [
   'Tip: configurá tus alertas para no perder tareas ni vencimientos clave.',
   'Tip: desde configuración podés activar o desactivar tus ayudas del panel.',
   'Tip: usá el dashboard para entrar rápidamente a los módulos que más usás.',
+  'Tip: desde Dashboard Base AIS podés exportar la información general de las bases y los materiales de cada campaña a Excel.',
+  'Tip: en Vencimientos podés exportar todos los registros, solo los vencidos o un rango de fechas.',
+  'Tip: en el Centro de soluciones técnicas buscá por título, contenido, documento o notas, y filtrá por categoría.',
+  'Tip: compartí tareas asignándolas a otros usuarios; también podés activar la notificación a los asignados.',
 ];
 
 const Dashboard = () => {
   const { authUser, expirationSummary, setExpirationSummary, dismissedExpirationNotice, setDismissedExpirationNotice } = useContext(AuthContext);
   const navigate = useNavigate();
   const [tipsEnabled, setTipsEnabled] = useState(false);
-  const [showBanner, setShowBanner] = useState(false);
   const [showFloating, setShowFloating] = useState(false);
   const [urgentExpiration, setUrgentExpiration] = useState(null);
   const [isVencido, setIsVencido] = useState(false);
   const [currentRole, setCurrentRole] = useState(null);
+  const [activeBannerIndex, setActiveBannerIndex] = useState(0);
+
+  const expirationSlides = useMemo(() => [
+    ...(expirationSummary?.vencidos || []).map((expiration, index) => ({
+      id: `expired-${expiration._id || index}`,
+      type: 'expiration',
+      expiration,
+      expired: true,
+    })),
+    ...(expirationSummary?.proximos || []).map((expiration, index) => ({
+      id: `upcoming-${expiration._id || index}`,
+      type: 'expiration',
+      expiration,
+      expired: false,
+    })),
+  ], [expirationSummary]);
+
+  const bannerSlides = useMemo(() => {
+    const tipSlides = tipsEnabled
+      ? dashboardTips.map((text, index) => ({ id: `tip-${index}`, type: 'tip', text }))
+      : [];
+    const slides = [];
+    const count = Math.max(tipSlides.length, expirationSlides.length);
+
+    for (let index = 0; index < count; index += 1) {
+      if (tipSlides[index]) slides.push(tipSlides[index]);
+      if (expirationSlides[index]) slides.push(expirationSlides[index]);
+    }
+
+    return slides;
+  }, [expirationSlides, tipsEnabled]);
+  const bannerSlideCount = bannerSlides.length;
 
   useEffect(() => {
     const loadRole = async () => {
@@ -104,13 +139,23 @@ const Dashboard = () => {
 
       setIsVencido(vencido);
       setUrgentExpiration(urgent);
-      setShowBanner(Boolean(urgent));
       // Solo mostrar el flotante si el usuario no lo ha descartado previamente
       setShowFloating(Boolean(urgent) && !dismissedExpirationNotice);
     };
 
     loadExpirations();
-  }, [expirationSummary, setExpirationSummary]);
+  }, [expirationSummary, setExpirationSummary, dismissedExpirationNotice]);
+
+  useEffect(() => {
+    setActiveBannerIndex(0);
+    if (bannerSlideCount <= 1) return undefined;
+
+    const interval = window.setInterval(() => {
+      setActiveBannerIndex((index) => (index + 1) % bannerSlideCount);
+    }, 25000);
+
+    return () => window.clearInterval(interval);
+  }, [bannerSlideCount]);
 
   // Cierre automático del aviso flotante tras 7 segundos (y se guarda el descarte)
   useEffect(() => {
@@ -133,7 +178,7 @@ const Dashboard = () => {
     return d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
   };
 
-  const activeTip = tipsEnabled ? dashboardTips[Math.floor((Date.now() / 1000) % dashboardTips.length)] : null;
+  const activeBanner = bannerSlides[activeBannerIndex] || bannerSlides[0] || null;
 
   return (
     <div className="dashboard-container">
@@ -148,33 +193,31 @@ const Dashboard = () => {
         </div>
       </header>
 
-      {urgentExpiration && showBanner && (
+      {activeBanner && (
         <div
-          className="dashboard-tip-banner dashboard-tip-banner--expiration"
+          key={activeBanner.id}
+          className={`dashboard-tip-banner ${activeBanner.type === 'expiration' ? 'dashboard-tip-banner--expiration' : ''}`}
           role="status"
           aria-live="polite"
-          onClick={goToExpirations}
-          style={{ cursor: 'pointer' }}
+          onClick={activeBanner.type === 'expiration' ? goToExpirations : undefined}
+          style={activeBanner.type === 'expiration' ? { cursor: 'pointer' } : undefined}
         >
-          <span className="dashboard-tip-icon">{isVencido ? '⚠️' : '📆'}</span>
+          <span className="dashboard-tip-icon">
+            {activeBanner.type === 'expiration' ? (activeBanner.expired ? '⚠️' : '📆') : '✦'}
+          </span>
           <span>
-            {isVencido
-              ? `⚠️ Vencido: ${urgentExpiration.title} (${formatDate(urgentExpiration.expirationDate)})`
-              : `📆 Próximo vencimiento: ${urgentExpiration.title} (${formatDate(urgentExpiration.expirationDate)})`}
+            {activeBanner.type === 'expiration'
+              ? `${activeBanner.expired ? 'Vencido' : 'Próximo vencimiento'}: ${activeBanner.expiration.title} (${formatDate(activeBanner.expiration.expirationDate)})`
+              : activeBanner.text}
           </span>
-          <span className="dashboard-tip-action" onClick={(e) => {
-            e.stopPropagation();
-            goToExpirations();
-          }}>
-            Ir a vencimientos →
-          </span>
-        </div>
-      )}
-
-      {!urgentExpiration && activeTip && (
-        <div className="dashboard-tip-banner" role="status" aria-live="polite">
-          <span className="dashboard-tip-icon">✦</span>
-          <span>{activeTip}</span>
+          {activeBanner.type === 'expiration' && (
+            <span className="dashboard-tip-action" onClick={(event) => {
+              event.stopPropagation();
+              goToExpirations();
+            }}>
+              Ir a vencimientos →
+            </span>
+          )}
         </div>
       )}
 
