@@ -461,7 +461,7 @@ const TaskManager = () => {
 
           <button
             type="button"
-            className="task-clear-filters"
+            className="btn btn-secondary btn-sm task-clear-filters"
             onClick={() => {
               setSearchQuery('');
               setStatusFilter('Todos');
@@ -700,7 +700,7 @@ const TaskManager = () => {
             </div>
 
             <div className="task-modal-footer">
-              <button type="button" className="secondary-btn" onClick={closeModal}>
+              <button type="button" className="btn btn-elevated btn-elevated-secondary" onClick={closeModal}>
                 Cancelar
               </button>
               <button type="button" className="btn btn-elevated btn-elevated-success" onClick={handleUpdateCreate}>

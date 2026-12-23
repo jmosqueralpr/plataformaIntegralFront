@@ -23,7 +23,15 @@ const TaskCard = ({ task, onClick, onQuickStatusChange }) => {
     return dueDate < today && task.status !== 'Finalizada';
   };
 
-  const statusClass = `status-badge status-${(task.status || 'no-iniciada').toLowerCase().replace(/\s+/g, '-')}`;
+  const taskStatus = task.status || 'No iniciada';
+  const statusClasses = {
+    'No iniciada': 'status-no-iniciada',
+    'En proceso': 'status-en-proceso',
+    'En curso': 'status-en-curso',
+    Finalizada: 'status-finalizada',
+    Completada: 'status-completada'
+  };
+  const statusClass = `status-badge ${statusClasses[taskStatus] || 'status-no-iniciada'}`;
   const dueLabel = getDueDateState(task.notifyAssignedDate);
   const overdue = getIsOverdue(task.notifyAssignedDate);
 
@@ -33,7 +41,7 @@ const TaskCard = ({ task, onClick, onQuickStatusChange }) => {
         <span className={`importance-badge importance-${(task.importance || 'media').toLowerCase()}`}>
           {task.importance || 'Media'}
         </span>
-        <span className={statusClass}>{task.status || 'No iniciada'}</span>
+        <span className={statusClass}>{taskStatus}</span>
       </div>
 
       <h2 className="task-title">{task.title}</h2>
@@ -59,7 +67,7 @@ const TaskCard = ({ task, onClick, onQuickStatusChange }) => {
       <div className="task-card-actions">
         <button
           type="button"
-          className="task-card-action task-card-action-primary"
+          className="btn btn-elevated btn-elevated-success btn-sm"
           onClick={(e) => {
             e.stopPropagation();
             onQuickStatusChange?.('Finalizada');
@@ -69,7 +77,7 @@ const TaskCard = ({ task, onClick, onQuickStatusChange }) => {
         </button>
         <button
           type="button"
-          className="btn btn-elevated btn-elevated-primary btn-sm"
+          className="btn btn-elevated btn-elevated-secondary btn-sm"
           onClick={(e) => {
             e.stopPropagation();
             onClick?.();
