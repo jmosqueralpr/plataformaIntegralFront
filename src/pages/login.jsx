@@ -5,7 +5,7 @@ import { FiActivity, FiCheckSquare, FiCompass, FiLink, FiLock, FiShield } from '
 import AuthContext from '../context/authContext';
 import '../styles/login.css';
 import config from '../../src/config';
-import { notify, confirmAction } from '../utils/swal';
+import { notify } from '../utils/swal';
 
 
 const Login = () => {
@@ -37,7 +37,7 @@ const Login = () => {
       login();
       setExpirationSummary(data.expirationSummary || null);
 
-      navigate('/dashboard');
+      navigate(data.mustChangePassword ? '/change-password' : '/dashboard');
     } catch {
       notify('error', 'No se pudo conectar con el servicio de inicio de sesión.');
     } finally {
@@ -67,7 +67,7 @@ const Login = () => {
       login();
       setExpirationSummary(data.expirationSummary || null);
 
-      navigate('/dashboard');
+      navigate(data.mustChangePassword ? '/change-password' : '/dashboard');
     } catch {
       notify('error', 'No se pudo conectar con el servicio de inicio de sesión.');
     } finally {

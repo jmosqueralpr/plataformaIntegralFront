@@ -1,40 +1,9 @@
-import React, { useState, useEffect, useContext } from 'react';
+import { useState, useEffect, useContext } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AuthContext from '../context/authContext';
 import '../styles/configuration.css';
 import config from '../../src/config';
-import { notify, confirmAction } from '../utils/swal';
-
-// Datos de ejemplo simulados del servidor
-const sampleUserData = [
-  {
-    dashboard: { access: true, order: 1 },
-    settings: { access: false, order: 2 },
-    profile: { access: true, order: 3 },
-    taskManager: { access: false, order: 4 },
-    bitWarden: { access: true, order: 5 },
-    comprasHidrovia: { access: false, order: 6 },
-    comprasEmepa: { access: false, order: 7 },
-    comprasDYB: { access: true, order: 8 },
-    gpsUnitsConverter: { access: true, order: 9 },
-    guiaLinternista: { access: true, order: 10 },
-    downloadGestionar: { access: true, order: 11 },
-    _id: '67a23cad8e40067eec9d99e1',
-    user: {
-      _id: '678158e8effa3d11d25f5265',
-      username: 'prueba',
-      email: 'prueba@gmail.com',
-      password: '$2a$10$QViAjvRNsQoKVsyFDEHyj.Kz0OalWbuEozVxGdjkxgAakKuvhqRiK',
-      createdAt: '2025-01-10T17:29:12.083Z',
-      updatedAt: '2025-01-10T17:29:12.083Z',
-      __v: 0,
-      role: 'admin',
-    },
-    createdAt: '2025-02-04T16:13:33.581Z',
-    updatedAt: '2025-02-04T16:13:33.581Z',
-    __v: 0,
-  },
-];
+import { notify } from '../utils/swal';
 
 const STORAGE_KEY = 'dyb-user-preferences';
 
@@ -72,15 +41,17 @@ const Configuration = () => {
     .join('') || 'U';
 
   useEffect(() => {
-    const fallbackEmail = sampleUserData[0]?.user?.email || '';
-    setNewEmail(fallbackEmail);
-
     const savedAvatar = localStorage.getItem(CONFIG_STORAGE_AVATAR_KEY) || '';
     if (savedAvatar) {
       setAvatarPreview(savedAvatar);
     }
 
-    const savedPreferences = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    let savedPreferences = {};
+    try {
+      savedPreferences = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    } catch (error) {
+      console.error('Error al cargar las preferencias locales:', error);
+    }
     setPreferences((prev) => ({
       ...prev,
       ...savedPreferences,
@@ -283,8 +254,8 @@ const Configuration = () => {
       return;
     }
 
-    if (newPassword.length < 6) {
-      notify('error', 'La nueva contraseña debe tener al menos 6 caracteres.');
+    if (newPassword.length < 12) {
+      notify('error', 'La nueva contraseña debe tener al menos 12 caracteres.');
       return;
     }
 
@@ -459,7 +430,8 @@ const Configuration = () => {
                 name="newPassword"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Mínimo 6 caracteres"
+                placeholder="Mínimo 12 caracteres"
+                minLength={12}
               />
 
               <label htmlFor="rNewPassword">Confirmar contraseña</label>

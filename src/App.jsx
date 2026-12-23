@@ -33,6 +33,7 @@ import DashboardBaseAIS from './pages/dashboardBaseAIS';
 import BaseAIS from './pages/baseAIS';
 import UserManagement from './pages/userManagement';
 import PaginaPrueba from './pages/paginaPrueba';
+import RequiredPasswordChange from './pages/requiredPasswordChange';
 
 const AisLive = lazy(() => import('./pages/herramientasAIS/aisLive'));
 const DashEnlaces = lazy(() => import('./pages/enlaces/dashEnlaces'));
@@ -44,7 +45,8 @@ const user = { name: 'Nuevo Usuario', loggedIn: 'True' };
 const AppLayout = () => {
   const location = useLocation();
   const isLoginRoute = location.pathname === '/';
-  const showChrome = !isLoginRoute;
+  const isPasswordChangeRoute = location.pathname === '/change-password';
+  const showChrome = !isLoginRoute && !isPasswordChangeRoute;
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -54,6 +56,7 @@ const AppLayout = () => {
         <main className={showChrome ? 'app-main with-sidebar' : 'login-main-container'} style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
           <Routes>
             <Route path="/" element={<Login />} />
+            <Route path="/change-password" element={<RequiredPasswordChange />} />
             <Route path="/dashboard" element={<ProtectedRoute pageKey="dashboard" element={<Dashboard />} />} />
             <Route path="/asistenteTelegram" element={<ProtectedRoute pageKey="asistenteTelegram" element={<AsistenteTelegram />} />} />
             <Route path="/telegramMessages" element={<ProtectedRoute pageKey="telegramMessages" element={<TelegramMessages />} />} />

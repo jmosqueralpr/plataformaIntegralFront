@@ -1,5 +1,6 @@
 import { useContext, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
+import PropTypes from 'prop-types';
 import AuthContext from '../context/authContext';
 import config from '../config';
 
@@ -10,10 +11,12 @@ import config from '../config';
  * 3. Que el usuario tenga acceso a la página específica (pageAccess)
  */
 const ProtectedRoute = ({ element, pageKey, allowedRoles }) => {
-  const { isAuthenticated, authUser } = useContext(AuthContext);
+  const { isAuthenticated } = useContext(AuthContext);
   const [pageAccess, setPageAccess] = useState({});
   const [isActive, setIsActive] = useState(true);
   const [role, setRole] = useState(null);
+  const [mustChangePassword, setMustChangePassword] = useState(false);
+  const [sessionExpired, setSessionExpired] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -29,12 +32,14 @@ const ProtectedRoute = ({ element, pageKey, allowedRoles }) => {
           credentials: 'include',
         });
 
+        const data = await response.json();
         if (response.ok) {
-          const data = await response.json();
           setPageAccess(data.pageAccess || {});
           setIsActive(data.isActive !== false);
           setRole(data.role || null);
         } else {
+          setMustChangePassword(data.mustChangePassword === true);
+          setSessionExpired(response.status === 401);
           setPageAccess({});
           setIsActive(false);
         }
@@ -58,6 +63,14 @@ const ProtectedRoute = ({ element, pageKey, allowedRoles }) => {
   // Si no está autenticado, redirigir al login
   if (!isAuthenticated) {
     return <Navigate to="/" replace />;
+  }
+
+  if (sessionExpired) {
+    return <Navigate to="/" replace />;
+  }
+
+  if (mustChangePassword) {
+    return <Navigate to="/change-password" replace />;
   }
 
   // Si el usuario está deshabilitado, mostrar mensaje de acceso denegado
@@ -108,6 +121,12 @@ const ProtectedRoute = ({ element, pageKey, allowedRoles }) => {
   }
 
   return element;
+};
+
+ProtectedRoute.propTypes = {
+  element: PropTypes.node.isRequired,
+  pageKey: PropTypes.string,
+  allowedRoles: PropTypes.arrayOf(PropTypes.string),
 };
 
 export default ProtectedRoute;

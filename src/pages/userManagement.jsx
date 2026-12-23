@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import Swal from 'sweetalert2';
 import { notify, confirmAction } from '../utils/swal';
 import config from '../config';
 import '../styles/configuration.css';
@@ -7,10 +8,34 @@ import '../styles/configuration.css';
 const emptyForm = {
   username: '',
   email: '',
-  password: '',
   role: 'user',
   phone: '',
 };
+
+const showTemporaryPassword = (password) => Swal.fire({
+  title: 'Contraseña temporal',
+  html: '<p>Compartila por un canal seguro. No volverá a mostrarse después de cerrar este aviso.</p><input id="temporary-password-display" class="swal2-input" readonly autocomplete="off">',
+  didOpen: () => {
+    const input = Swal.getPopup()?.querySelector('#temporary-password-display');
+    if (input) {
+      input.value = password;
+      input.select();
+    }
+  },
+  confirmButtonText: 'Copiar contraseña',
+  showCancelButton: true,
+  cancelButtonText: 'Cerrar',
+  allowOutsideClick: false,
+  preConfirm: async () => {
+    try {
+      await navigator.clipboard.writeText(password);
+      return true;
+    } catch {
+      Swal.showValidationMessage('No se pudo copiar automáticamente. Seleccioná y copiá la contraseña del campo.');
+      return false;
+    }
+  },
+});
 
 const normalizeRole = (role = 'user') => {
   const value = String(role || 'user').trim();
@@ -88,6 +113,7 @@ const UserManagement = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeletingId, setIsDeletingId] = useState(null);
+  const [resettingPasswordId, setResettingPasswordId] = useState(null);
   const [togglingId, setTogglingId] = useState(null);
   const [pageToggling, setPageToggling] = useState({});
   const [expandedUserId, setExpandedUserId] = useState(null);
@@ -172,11 +198,6 @@ const UserManagement = () => {
       return;
     }
 
-    if (!editingId && !form.password.trim()) {
-      notify('error', 'La contraseña es obligatoria para crear un usuario.');
-      return;
-    }
-
     setIsSubmitting(true);
 
     try {
@@ -186,10 +207,6 @@ const UserManagement = () => {
         role: normalizeRole(form.role),
         phone: form.phone.trim(),
       };
-
-      if (form.password.trim()) {
-        payload.password = form.password.trim();
-      }
 
       const url = editingId
         ? `${config.baseURL}/api/admin/users/${editingId}`
@@ -207,7 +224,15 @@ const UserManagement = () => {
         throw new Error(data.message || 'No se pudo guardar el usuario.');
       }
 
-      notify('success', editingId ? 'Usuario actualizado correctamente.' : 'Usuario creado correctamente.');
+      if (editingId) {
+        notify('success', 'Usuario actualizado correctamente.');
+      } else {
+        if (typeof data.temporaryPassword !== 'string' || !data.temporaryPassword) {
+          throw new Error('El usuario se creó, pero no se recibió la contraseña temporal.');
+        }
+        await showTemporaryPassword(data.temporaryPassword);
+        notify('success', 'Usuario creado correctamente.');
+      }
       resetForm();
       await loadUsers();
     } catch (error) {
@@ -222,10 +247,39 @@ const UserManagement = () => {
     setForm({
       username: user.username,
       email: user.email,
-      password: '',
       role: normalizeRole(user.role),
       phone: user.phone || '',
     });
+  };
+
+  const handleResetPassword = async (user) => {
+    const confirmed = await confirmAction(
+      `¿Generar una nueva contraseña temporal para ${user.username}? La contraseña actual dejará de funcionar inmediatamente.`
+    );
+    if (!confirmed) return;
+
+    setResettingPasswordId(user.id);
+    try {
+      const response = await fetch(`${config.baseURL}/api/admin/users/${user.id}/reset-password`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.message || 'No se pudo restablecer la contraseña.');
+      }
+      if (typeof data.temporaryPassword !== 'string' || !data.temporaryPassword) {
+        throw new Error('No se recibió la contraseña temporal.');
+      }
+
+      await showTemporaryPassword(data.temporaryPassword);
+      notify('success', 'Contraseña temporal generada. El usuario deberá cambiarla al ingresar.');
+      await loadUsers();
+    } catch (error) {
+      notify('error', error.message || 'No se pudo restablecer la contraseña.');
+    } finally {
+      setResettingPasswordId(null);
+    }
   };
 
   const handleDelete = async (userId, username) => {
@@ -352,8 +406,9 @@ const UserManagement = () => {
       notify('error', error.message || 'No se pudo cambiar el acceso de la página.');
     } finally {
       setPageToggling((prev) => {
-        const { [`${user.id}:${pageKey}`]: _, ...rest } = prev;
-        return rest;
+        const next = { ...prev };
+        delete next[`${user.id}:${pageKey}`];
+        return next;
       });
     }
   };
@@ -438,16 +493,13 @@ const UserManagement = () => {
               <label htmlFor="user-email">Email</label>
               <input id="user-email" type="email" name="email" value={form.email} onChange={handleChange} placeholder="usuario@ejemplo.com" />
 
-              <label htmlFor="user-password">Contraseña</label>
-              <input id="user-password" type="password" name="password" value={form.password} onChange={handleChange} placeholder={editingId ? 'Dejar vacío para conservar la actual' : 'Mínimo 6 caracteres'} />
-
               <label htmlFor="user-phone">Teléfono</label>
               <input id="user-phone" name="phone" value={form.phone} onChange={handleChange} placeholder="+54 11 1234 5678" />
 
               <label htmlFor="user-role">Rol</label>
               <select id="user-role" name="role" value={form.role} onChange={handleChange} className="admin-select">
                 <option value="admin">Administrador</option>
-                <option value="superAdmin">Super admin</option>
+                {isSuperAdminRole(currentUser?.role) && <option value="superAdmin">Super admin</option>}
                 <option value="manager">Manager</option>
                 <option value="coordinator">Coordinador</option>
                 <option value="technician">Técnico</option>
@@ -516,8 +568,9 @@ const UserManagement = () => {
                 const targetRole = normalizeRole(user.role);
                 const isSuperAdmin = targetRole === 'superAdmin';
                 const isCurrentUser = currentUser?.id === user.id;
-                const isAdmin = isAdminRole(currentUser.role);
-                const canEdit = !isSuperAdmin && !isCurrentUser && !(isAdmin && targetRole === 'admin');
+                const canEdit = !isSuperAdmin
+                  && !isCurrentUser
+                  && (isSuperAdminRole(currentUser.role) || targetRole !== 'admin');
                 const isExpanded = expandedUserId === user.id;
 
                 return (
@@ -590,6 +643,16 @@ const UserManagement = () => {
                               Editar
                             </button>
                           )}
+                          {canEdit && (
+                            <button
+                              type="button"
+                              className="save-button secondary"
+                              onClick={() => handleResetPassword(user)}
+                              disabled={resettingPasswordId === user.id}
+                            >
+                              {resettingPasswordId === user.id ? 'Generando…' : 'Restablecer contraseña'}
+                            </button>
+                          )}
                           {canEdit && !isSuperAdmin && (
                             <button type="button" className="delete-button" onClick={() => handleDelete(user.id, user.username)} disabled={isDeletingId === user.id}>
                               {isDeletingId === user.id ? 'Eliminando...' : 'Eliminar'}
@@ -605,6 +668,7 @@ const UserManagement = () => {
                       <span className={`status-pill ${user.isActive === false ? 'status-inactive' : ''}`}>
                         {user.isActive === false ? 'Deshabilitado' : 'Activo'}
                       </span>
+                      {user.mustChangePassword && <span className="status-pill">Cambio pendiente</span>}
                     </div>
                   </div>
                 );
