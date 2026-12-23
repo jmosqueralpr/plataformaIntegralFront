@@ -28,7 +28,6 @@ import AsistenteTelegram from './pages/asistenteTelegram';
 import HerramientasAIS from './pages/herramientasAIS/herramientasAIS';
 import VerificadorMGE8 from './pages/herramientasAIS/verificadorMGE8';
 import GPSConverter from './pages/herramientasAIS/gpsConverter';
-import DashEnlaces from './pages/enlaces/dashEnlaces';
 import DropboxBackup from './pages/enlaces/dropboxBackup';
 import DashboardBaseAIS from './pages/dashboardBaseAIS';
 import BaseAIS from './pages/baseAIS';
@@ -36,6 +35,7 @@ import UserManagement from './pages/userManagement';
 import PaginaPrueba from './pages/paginaPrueba';
 
 const AisLive = lazy(() => import('./pages/herramientasAIS/aisLive'));
+const DashEnlaces = lazy(() => import('./pages/enlaces/dashEnlaces'));
 
 const user = { name: 'Nuevo Usuario', loggedIn: 'True' };
 
@@ -78,7 +78,14 @@ const AppLayout = () => {
             />
             <Route path="/gpsConverter" element={<ProtectedRoute pageKey="gpsConverter" element={<GPSConverter />} />} />
             {/* Accesos y Enlaces */}
-            <Route path="/dashEnlaces" element={<ProtectedRoute pageKey="dashEnlaces" element={<DashEnlaces />} />} />
+            <Route
+              path="/dashEnlaces"
+              element={(
+                <Suspense fallback={<div role="status">Cargando accesos…</div>}>
+                  <ProtectedRoute pageKey="dashEnlaces" element={<DashEnlaces />} />
+                </Suspense>
+              )}
+            />
             <Route path="/Gestionar" element={<ProtectedRoute pageKey="gestionar" element={<Gestionar />} />} />
             <Route path="/earsTicketera" element={<ProtectedRoute pageKey="earsTicketera" element={<EarsTicketera />} />} />
             <Route path="/comprasDYB" element={<ProtectedRoute pageKey="comprasDYB" element={<ComprasDyb />} />} />

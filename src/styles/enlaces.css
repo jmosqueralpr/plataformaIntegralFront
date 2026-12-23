@@ -258,6 +258,63 @@
   gap: var(--space-3);
 }
 
+.enlaces-sortable-card {
+  display: flex;
+  position: relative;
+  min-width: 0;
+  height: 100%;
+  will-change: transform;
+}
+
+.enlaces-sortable-card > .enlaces-portal-card {
+  flex: 1;
+}
+
+.enlaces-sortable-card.is-dragging {
+  z-index: 2;
+}
+
+.enlaces-sortable-card.is-dragging .enlaces-portal-card {
+  border-color: var(--color-info);
+  box-shadow: var(--shadow-xl);
+}
+
+.enlaces-card-drag-handle {
+  position: absolute;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 1;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  color: var(--color-text-muted);
+  background: var(--color-bg-tertiary);
+  opacity: 0.82;
+  cursor: grab;
+  touch-action: none;
+  transition: color var(--transition-fast), background var(--transition-fast), border-color var(--transition-fast), opacity var(--transition-fast);
+}
+
+.enlaces-card-drag-handle:hover,
+.enlaces-card-drag-handle:focus-visible {
+  border-color: var(--color-info-border);
+  color: var(--color-info);
+  background: var(--color-info-glow);
+  opacity: 1;
+}
+
+.enlaces-card-drag-handle:focus-visible {
+  outline: 2px solid var(--color-info);
+  outline-offset: 2px;
+}
+
+.enlaces-card-drag-handle:active {
+  cursor: grabbing;
+}
+
 /* Portal card - extiende .card del Design System */
 .enlaces-portal-card {
   display: flex;
@@ -534,7 +591,9 @@
 @media (prefers-reduced-motion: reduce) {
   .enlaces-back-link,
   .enlaces-action-card,
+  .enlaces-sortable-card,
   .enlaces-portal-card,
+  .enlaces-card-drag-handle,
   .enlaces-resource-link {
     transition: none;
   }

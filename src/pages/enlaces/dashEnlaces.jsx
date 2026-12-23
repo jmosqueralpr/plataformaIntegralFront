@@ -1,7 +1,13 @@
-import { useEffect } from 'react';
-import { FiArrowUpRight, FiCloud, FiDownload, FiHeadphones, FiLock, FiShoppingCart } from 'react-icons/fi';
+import { useContext, useEffect, useState } from 'react';
+import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
+import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import PropTypes from 'prop-types';
+import { FiArrowUpRight, FiCloud, FiDownload, FiHeadphones, FiLock, FiMove, FiShoppingCart } from 'react-icons/fi';
 import { Link } from 'react-router-dom';
+import AuthContext from '../../context/authContext';
 import '../../styles/enlaces.css';
+import { notify } from '../../utils/swal';
 
 const accessLinks = [
   {
@@ -62,10 +68,112 @@ const accessLinks = [
   },
 ];
 
+const getOrderStorageKey = (username) => `dyb-resource-links-order:${username || 'guest'}`;
+
+const loadAccessLinksOrder = (username) => {
+  try {
+    const savedOrder = JSON.parse(localStorage.getItem(getOrderStorageKey(username)) || 'null');
+    if (!Array.isArray(savedOrder)) return accessLinks;
+
+    const linksByPath = new Map(accessLinks.map((link) => [link.to, link]));
+    const orderedPaths = [...new Set(savedOrder.filter((path) => linksByPath.has(path)))];
+    const orderedPathSet = new Set(orderedPaths);
+
+    return [
+      ...orderedPaths.map((path) => linksByPath.get(path)),
+      ...accessLinks.filter((link) => !orderedPathSet.has(link.to)),
+    ];
+  } catch (error) {
+    console.error('Error al cargar el orden de los accesos:', error);
+    return accessLinks;
+  }
+};
+
+const SortableAccessCard = ({ item }) => {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.to });
+  const transformStyle = CSS.Transform.toString(transform);
+
+  return (
+    <article
+      ref={setNodeRef}
+      className={`enlaces-sortable-card ${isDragging ? 'is-dragging' : ''}`}
+      style={{
+        transform: isDragging && transformStyle ? `${transformStyle} scale(1.025)` : transformStyle,
+        transition,
+        zIndex: isDragging ? 2 : undefined,
+      }}
+    >
+      <Link className="enlaces-portal-card" to={item.to}>
+        <span className="enlaces-portal-card-top">
+          <span className="enlaces-portal-icon"><item.icon aria-hidden="true" /></span>
+          <span className="enlaces-portal-category">{item.category}</span>
+        </span>
+        <h2>{item.title}</h2>
+        <p>{item.description}</p>
+        <span className="enlaces-portal-card-cta">
+          Abrir recurso <FiArrowUpRight aria-hidden="true" />
+        </span>
+      </Link>
+      <button
+        type="button"
+        className="enlaces-card-drag-handle"
+        {...attributes}
+        {...listeners}
+        aria-label={`Arrastrar para reordenar: ${item.title}`}
+        title="Arrastrá para reordenar"
+      >
+        <FiMove aria-hidden="true" />
+      </button>
+    </article>
+  );
+};
+
+SortableAccessCard.propTypes = {
+  item: PropTypes.shape({
+    category: PropTypes.string.isRequired,
+    description: PropTypes.string.isRequired,
+    icon: PropTypes.elementType.isRequired,
+    title: PropTypes.string.isRequired,
+    to: PropTypes.string.isRequired,
+  }).isRequired,
+};
+
 const DashEnlaces = () => {
+  const { authUser } = useContext(AuthContext);
+  const [orderedLinks, setOrderedLinks] = useState(() => loadAccessLinksOrder(authUser));
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
+
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, []);
+
+  useEffect(() => {
+    setOrderedLinks(loadAccessLinksOrder(authUser));
+  }, [authUser]);
+
+  const handleDragEnd = ({ active, over }) => {
+    if (!over || active.id === over.id) return;
+
+    const oldIndex = orderedLinks.findIndex((link) => link.to === active.id);
+    const newIndex = orderedLinks.findIndex((link) => link.to === over.id);
+    if (oldIndex < 0 || newIndex < 0) return;
+
+    const nextOrder = arrayMove(orderedLinks, oldIndex, newIndex);
+    setOrderedLinks(nextOrder);
+
+    try {
+      localStorage.setItem(
+        getOrderStorageKey(authUser),
+        JSON.stringify(nextOrder.map((link) => link.to))
+      );
+    } catch (error) {
+      console.error('Error al guardar el orden de los accesos:', error);
+      notify('warning', 'No se pudo guardar el orden de los accesos en este navegador.');
+    }
+  };
 
   return (
     <div className="enlaces-page enlaces-portal">
@@ -82,21 +190,15 @@ const DashEnlaces = () => {
           </div>
         </section>
 
-        <section className="enlaces-card-grid" aria-label="Herramientas y accesos">
-          {accessLinks.map(({ title, category, description, to, icon: Icon }) => (
-            <Link className="enlaces-portal-card" to={to} key={to}>
-              <span className="enlaces-portal-card-top">
-                <span className="enlaces-portal-icon"><Icon aria-hidden="true" /></span>
-                <span className="enlaces-portal-category">{category}</span>
-              </span>
-              <h2>{title}</h2>
-              <p>{description}</p>
-              <span className="enlaces-portal-card-cta">
-                Abrir recurso <FiArrowUpRight aria-hidden="true" />
-              </span>
-            </Link>
-          ))}
-        </section>
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+          <SortableContext items={orderedLinks.map((link) => link.to)} strategy={rectSortingStrategy}>
+            <section className="enlaces-card-grid" aria-label="Herramientas y accesos">
+              {orderedLinks.map((item) => (
+                <SortableAccessCard key={item.to} item={item} />
+              ))}
+            </section>
+          </SortableContext>
+        </DndContext>
       </main>
     </div>
   );
