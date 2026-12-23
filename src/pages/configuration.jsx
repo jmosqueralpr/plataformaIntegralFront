@@ -5,13 +5,11 @@ import '../styles/configuration.css';
 import config from '../../src/config';
 import { notify } from '../utils/swal';
 
-const STORAGE_KEY = 'dyb-user-preferences';
-
 const CONFIG_STORAGE_AVATAR_KEY = 'dyb-user-avatar';
 
 const Configuration = () => {
   const navigate = useNavigate();
-  const { isAuthenticated, authUser, setUserAvatar } = useContext(AuthContext);
+  const { isAuthenticated, authUser, setUserAvatar, preferences, setPreferences } = useContext(AuthContext);
   const [newEmail, setNewEmail] = useState('');
   const [currentProfile, setCurrentProfile] = useState(null);
   const [oldPassword, setOldPassword] = useState('');
@@ -24,10 +22,8 @@ const Configuration = () => {
   const [isLoadingEmailAlerts, setIsLoadingEmailAlerts] = useState(true);
   const [isSavingEmailAlerts, setIsSavingEmailAlerts] = useState(false);
   const [avatarPreview, setAvatarPreview] = useState('');
-  const [preferences, setPreferences] = useState({
-    taskReminders: true,
-    dashboardTips: false,
-  });
+  const [isLoadingPreferences, setIsLoadingPreferences] = useState(true);
+  const [isSavingPreferences, setIsSavingPreferences] = useState(false);
 
   const displayName = authUser && authUser !== 'invitado' ? authUser : (currentProfile?.username || 'Usuario');
   const profileRole = currentProfile?.role || 'user';
@@ -46,18 +42,26 @@ const Configuration = () => {
       setAvatarPreview(savedAvatar);
     }
 
-    let savedPreferences = {};
-    try {
-      savedPreferences = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-    } catch (error) {
-      console.error('Error al cargar las preferencias locales:', error);
+    if (!isAuthenticated) {
+      setIsLoadingPreferences(false);
+      return;
     }
-    setPreferences((prev) => ({
-      ...prev,
-      ...savedPreferences,
-    }));
 
-    if (!isAuthenticated) return;
+    const fetchUserPreferences = async () => {
+      setIsLoadingPreferences(true);
+      try {
+        const response = await fetch(`${config.baseURL}/api/profile/preferences`, {
+          credentials: 'include',
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'No se pudieron cargar las preferencias.');
+        setPreferences(data.preferences);
+      } catch (error) {
+        notify('error', error.message || 'No se pudieron cargar las preferencias.');
+      } finally {
+        setIsLoadingPreferences(false);
+      }
+    };
 
     const fetchNotificationPreferences = async () => {
       setIsLoadingEmailAlerts(true);
@@ -100,17 +104,26 @@ const Configuration = () => {
 
     fetchProfile();
     fetchNotificationPreferences();
-  }, [isAuthenticated]);
+    fetchUserPreferences();
+  }, [isAuthenticated, setPreferences]);
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences));
-  }, [preferences]);
-
-  const togglePreference = (key) => {
-    setPreferences((prev) => ({
-      ...prev,
-      [key]: !prev[key],
-    }));
+  const togglePreference = async (key) => {
+    setIsSavingPreferences(true);
+    try {
+      const response = await fetch(`${config.baseURL}/api/profile/preferences`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ [key]: !preferences[key] }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'No se pudo actualizar la preferencia.');
+      setPreferences(data.preferences);
+    } catch (error) {
+      notify('error', error.message || 'No se pudo actualizar la preferencia.');
+    } finally {
+      setIsSavingPreferences(false);
+    }
   };
 
   const handleToggleEmailAlerts = async () => {
@@ -474,8 +487,9 @@ const Configuration = () => {
               type="button"
               className={`pref-toggle ${preferences.taskReminders ? 'active' : ''}`}
               onClick={() => togglePreference('taskReminders')}
+              disabled={isLoadingPreferences || isSavingPreferences}
             >
-              <span>Recordatorios de tareas</span>
+              <span>{isLoadingPreferences ? 'Cargando recordatorios...' : 'Recordatorios de tareas'}</span>
               <span className="toggle-indicator" aria-hidden="true" />
             </button>
 
@@ -483,6 +497,7 @@ const Configuration = () => {
               type="button"
               className={`pref-toggle ${preferences.dashboardTips ? 'active' : ''}`}
               onClick={() => togglePreference('dashboardTips')}
+              disabled={isLoadingPreferences || isSavingPreferences}
             >
               <span>Tips del panel</span>
               <span className="toggle-indicator" aria-hidden="true" />

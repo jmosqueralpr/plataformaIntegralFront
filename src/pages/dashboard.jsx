@@ -27,9 +27,9 @@ const dashboardTips = [
 ];
 
 const Dashboard = () => {
-  const { authUser, expirationSummary, setExpirationSummary, dismissedExpirationNotice, setDismissedExpirationNotice } = useContext(AuthContext);
+  const { authUser, preferences, expirationSummary, setExpirationSummary, dismissedExpirationNotice, setDismissedExpirationNotice } = useContext(AuthContext);
   const navigate = useNavigate();
-  const [tipsEnabled, setTipsEnabled] = useState(false);
+  const tipsEnabled = preferences.dashboardTips;
   const [showFloating, setShowFloating] = useState(false);
   const [urgentExpiration, setUrgentExpiration] = useState(null);
   const [isVencido, setIsVencido] = useState(false);
@@ -88,22 +88,6 @@ const Dashboard = () => {
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
-
-    const readPreferences = () => {
-      try {
-        const savedPreferences = JSON.parse(localStorage.getItem('dyb-user-preferences') || '{}');
-        setTipsEnabled(Boolean(savedPreferences.dashboardTips));
-      } catch {
-        setTipsEnabled(false);
-      }
-    };
-
-    readPreferences();
-    window.addEventListener('storage', readPreferences);
-
-    return () => {
-      window.removeEventListener('storage', readPreferences);
-    };
   }, []);
 
   useEffect(() => {

@@ -64,7 +64,7 @@ const AppLayout = () => {
             <Route path="/userManagement" element={<ProtectedRoute element={<UserManagement />} />} />
             <Route path="/paginaPrueba" element={<ProtectedRoute allowedRoles={['superAdmin']} pageKey="paginaPrueba" element={<PaginaPrueba />} />} />
 
-            <Route path="/gestorDeContraseñas" element={<ProtectedRoute element={<GestorDeContraseñas />} />} />
+            <Route path="/gestorDeContraseñas" element={<ProtectedRoute pageKey="gestorDeContraseñas" element={<GestorDeContraseñas />} />} />
 
             <Route path="/taskManager" element={<ProtectedRoute pageKey="taskManager" element={<TaskManager />} />} />
             <Route path="/expirationTracker" element={<ProtectedRoute pageKey="expirationTracker" element={<ExpirationTracker />} />} />

@@ -3,6 +3,7 @@ import { useState, useContext } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FiActivity, FiCheckSquare, FiCompass, FiLink, FiLock, FiShield } from 'react-icons/fi';
 import AuthContext from '../context/authContext';
+import { DEFAULT_USER_PREFERENCES } from '../constants/userPreferences';
 import '../styles/login.css';
 import config from '../../src/config';
 import { notify } from '../utils/swal';
@@ -19,7 +20,7 @@ const notifyAccessPeriod = ({ accessDaysRemaining, accessExpiresOn }) => {
 };
 
 const Login = () => {
-  const { setAuthUser, login, setExpirationSummary } = useContext(AuthContext);
+  const { setAuthUser, login, setExpirationSummary, setPreferences } = useContext(AuthContext);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loadingMode, setLoadingMode] = useState('');
@@ -44,6 +45,7 @@ const Login = () => {
       }
 
       setAuthUser(data.username);
+      setPreferences(data.preferences || DEFAULT_USER_PREFERENCES);
       login();
       setExpirationSummary(data.expirationSummary || null);
       notifyAccessPeriod(data);
@@ -75,6 +77,7 @@ const Login = () => {
       }
 
       setAuthUser(data.username);
+      setPreferences(data.preferences || DEFAULT_USER_PREFERENCES);
       login();
       setExpirationSummary(data.expirationSummary || null);
       notifyAccessPeriod(data);

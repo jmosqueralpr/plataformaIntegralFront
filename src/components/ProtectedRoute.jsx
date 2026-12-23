@@ -119,7 +119,11 @@ const ProtectedRoute = ({ element, pageKey, allowedRoles }) => {
   }
 
   // Verificar acceso a la página específica
-  const hasAccess = pageAccess[pageKey] !== false;
+  const pagePermission = pageAccess[pageKey];
+  const hasAccess = pagePermission === undefined
+    || (typeof pagePermission === 'object'
+      ? pagePermission?.access !== false
+      : pagePermission !== false);
 
   if (!hasAccess) {
     return (

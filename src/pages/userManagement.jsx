@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import { notify, confirmAction } from '../utils/swal';
@@ -25,6 +25,55 @@ const getAccessPeriodLabel = (user) => {
   if (user.accessDaysRemaining < 0) return `Acceso vencido el ${date}`;
   if (user.accessDaysRemaining === 0) return `Vence hoy (${date})`;
   return `Vence el ${date}; quedan ${user.accessDaysRemaining} días`;
+};
+
+const notifyAuditStatus = (data, successMessage) => {
+  if (data.auditWarning) {
+    notify('warning', data.auditWarning);
+    return;
+  }
+  notify('success', successMessage);
+};
+
+const AUDIT_ACTION_LABELS = {
+  user_created: 'Usuario creado',
+  user_updated: 'Datos del usuario actualizados',
+  user_password_reset: 'Contraseña restablecida',
+  user_deleted: 'Usuario eliminado definitivamente',
+  user_access_changed: 'Acceso general modificado',
+  user_page_access_changed: 'Permiso por página modificado',
+  user_page_access_profile_changed: 'Perfil de permisos aplicado',
+};
+
+const formatAuditDetails = (event) => {
+  const { details = {} } = event;
+  if (event.action === 'user_updated') {
+    const changes = [`Campos: ${(details.changedFields || []).join(', ') || 'ninguno'}`];
+    if (details.roleChange) {
+      changes.push(`Rol: ${formatRole(details.roleChange.from)} → ${formatRole(details.roleChange.to)}`);
+    }
+    if (details.accessExpiryChange) {
+      const { from, to } = details.accessExpiryChange;
+      changes.push(`Vencimiento: ${from ? formatAccessExpiry(from) : 'sin límite'} → ${to ? formatAccessExpiry(to) : 'sin límite'}`);
+    }
+    return changes.join(' · ');
+  }
+  if (event.action === 'user_access_changed') {
+    return details.to ? 'Cuenta habilitada' : 'Cuenta deshabilitada';
+  }
+  if (event.action === 'user_page_access_changed') {
+    return `${details.page}: ${details.to ? 'habilitado' : 'deshabilitado'}`;
+  }
+  if (event.action === 'user_page_access_profile_changed') {
+    return `Perfil ${details.profile}; páginas modificadas: ${(details.changedPages || []).length}`;
+  }
+  if (event.action === 'user_created') {
+    return `Rol: ${formatRole(details.role)}`;
+  }
+  if (event.action === 'user_deleted') {
+    return `Rol eliminado: ${formatRole(details.role)}`;
+  }
+  return '';
 };
 
 const showTemporaryPassword = (password) => Swal.fire({
@@ -118,30 +167,60 @@ const PAGE_ACCESS_LIST = [
   { key: 'asistenteTelegram', label: 'Asistente Telegram', route: '/asistenteTelegram' },
 ];
 
+const PAGE_ACCESS_PROFILES = [
+  { key: 'operational', label: 'Operativo' },
+  { key: 'full', label: 'Completo' },
+];
+
+const USERS_PER_PAGE = 20;
+
 const UserManagement = () => {
   const navigate = useNavigate();
   const [currentUser, setCurrentUser] = useState(null);
   const [users, setUsers] = useState([]);
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [auditLoadError, setAuditLoadError] = useState('');
+  const [isLoadingAudit, setIsLoadingAudit] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [roleFilter, setRoleFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageAccessSearch, setPageAccessSearch] = useState('');
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeletingId, setIsDeletingId] = useState(null);
   const [resettingPasswordId, setResettingPasswordId] = useState(null);
+  const [applyingProfileId, setApplyingProfileId] = useState(null);
   const [togglingId, setTogglingId] = useState(null);
   const [pageToggling, setPageToggling] = useState({});
   const [expandedUserId, setExpandedUserId] = useState(null);
-  const [onlyActive, setOnlyActive] = useState(false);
 
   const filteredUsers = users.filter((user) => {
     const term = searchTerm.toLowerCase();
-    const matchesTerm = user.username?.toLowerCase().includes(term);
-    const matchesStatus = !onlyActive || user.isActive !== false;
-    return matchesTerm && matchesStatus;
+    const matchesTerm = user.username?.toLowerCase().includes(term)
+      || user.email?.toLowerCase().includes(term);
+    const matchesRole = roleFilter === 'all' || normalizeRole(user.role) === roleFilter;
+    const isExpired = user.accessDaysRemaining < 0;
+    const matchesStatus = statusFilter === 'all'
+      || (statusFilter === 'active' && user.isActive !== false && !isExpired)
+      || (statusFilter === 'disabled' && user.isActive === false)
+      || (statusFilter === 'expired' && isExpired);
+    return matchesTerm && matchesRole && matchesStatus;
   });
+  const totalPages = Math.ceil(filteredUsers.length / USERS_PER_PAGE);
+  const visibleUsers = filteredUsers.slice((currentPage - 1) * USERS_PER_PAGE, currentPage * USERS_PER_PAGE);
 
-  const fetchCurrentUser = async () => {
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, roleFilter, statusFilter]);
+
+  useEffect(() => {
+    setCurrentPage((page) => Math.min(page, Math.max(totalPages, 1)));
+  }, [totalPages]);
+
+  const fetchCurrentUser = useCallback(async () => {
     const response = await fetch(`${config.baseURL}/api/profile`, {
       method: 'GET',
       credentials: 'include',
@@ -154,9 +233,9 @@ const UserManagement = () => {
 
     setCurrentUser(profile);
     return profile;
-  };
+  }, []);
 
-  const loadUsers = async () => {
+  const loadUsers = useCallback(async () => {
     const response = await fetch(`${config.baseURL}/api/admin/users`, {
       method: 'GET',
       credentials: 'include',
@@ -168,7 +247,29 @@ const UserManagement = () => {
     }
 
     setUsers(data || []);
-  };
+  }, []);
+
+  const loadAuditLogs = useCallback(async () => {
+    setAuditLoadError('');
+    setIsLoadingAudit(true);
+    try {
+      const response = await fetch(`${config.baseURL}/api/admin/audit-logs?limit=50`, {
+        credentials: 'include',
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'No se pudo cargar la auditoría.');
+      setAuditLogs(data.logs || []);
+    } catch (error) {
+      setAuditLoadError(error.message || 'No se pudo cargar la auditoría.');
+    } finally {
+      setIsLoadingAudit(false);
+    }
+  }, []);
+
+  const refreshAdminData = useCallback(async () => {
+    await loadUsers();
+    await loadAuditLogs();
+  }, [loadUsers, loadAuditLogs]);
 
   useEffect(() => {
     const bootstrap = async () => {
@@ -179,7 +280,7 @@ const UserManagement = () => {
           return;
         }
 
-        await loadUsers();
+        await refreshAdminData();
       } catch (error) {
         notify('error', error.message || 'Error al cargar la administración de usuarios.');
         navigate('/');
@@ -189,7 +290,7 @@ const UserManagement = () => {
     };
 
     bootstrap();
-  }, [navigate]);
+  }, [fetchCurrentUser, refreshAdminData, navigate]);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -241,16 +342,16 @@ const UserManagement = () => {
       }
 
       if (editingId) {
-        notify('success', 'Usuario actualizado correctamente.');
+        notifyAuditStatus(data, 'Usuario actualizado correctamente.');
       } else {
         if (typeof data.temporaryPassword !== 'string' || !data.temporaryPassword) {
           throw new Error('El usuario se creó, pero no se recibió la contraseña temporal.');
         }
         await showTemporaryPassword(data.temporaryPassword);
-        notify('success', 'Usuario creado correctamente.');
+        notifyAuditStatus(data, 'Usuario creado correctamente.');
       }
       resetForm();
-      await loadUsers();
+      await refreshAdminData();
     } catch (error) {
       notify('error', error.message || 'No se pudo guardar el usuario.');
     } finally {
@@ -290,8 +391,8 @@ const UserManagement = () => {
       }
 
       await showTemporaryPassword(data.temporaryPassword);
-      notify('success', 'Contraseña temporal generada. El usuario deberá cambiarla al ingresar.');
-      await loadUsers();
+      notifyAuditStatus(data, 'Contraseña temporal generada. El usuario deberá cambiarla al ingresar.');
+      await refreshAdminData();
     } catch (error) {
       notify('error', error.message || 'No se pudo restablecer la contraseña.');
     } finally {
@@ -300,7 +401,18 @@ const UserManagement = () => {
   };
 
   const handleDelete = async (userId, username) => {
-    const confirmed = await confirmAction(`¿Seguro que querés eliminar a ${username}?`);
+    const confirmed = await confirmAction(
+      `Esta acción es irreversible. Escribí exactamente "${username}" para confirmar la eliminación definitiva.`,
+      {
+        input: 'text',
+        inputLabel: 'Nombre del usuario',
+        inputPlaceholder: username,
+        confirmButtonText: 'Borrar definitivamente',
+        inputValidator: (value) => (
+          value?.trim() === username ? undefined : 'El nombre debe coincidir exactamente.'
+        ),
+      }
+    );
     if (!confirmed) return;
 
     setIsDeletingId(userId);
@@ -316,8 +428,8 @@ const UserManagement = () => {
         throw new Error(data.message || 'No se pudo eliminar el usuario.');
       }
 
-      notify('success', 'Usuario eliminado correctamente.');
-      await loadUsers();
+      notifyAuditStatus(data, 'Usuario eliminado correctamente.');
+      await refreshAdminData();
       if (editingId === userId) {
         resetForm();
       }
@@ -362,12 +474,41 @@ const UserManagement = () => {
         throw new Error(data.message || 'No se pudo cambiar el acceso.');
       }
 
-      notify('success', `Usuario ${data.user.isActive ? 'habilitado' : 'deshabilitado'} correctamente.`);
-      await loadUsers();
+      notifyAuditStatus(data, `Usuario ${data.user.isActive ? 'habilitado' : 'deshabilitado'} correctamente.`);
+      await refreshAdminData();
     } catch (error) {
       notify('error', error.message || 'No se pudo cambiar el acceso del usuario.');
     } finally {
       setTogglingId(null);
+    }
+  };
+
+  const handleApplyPermissionProfile = async (user, profile) => {
+    const profileLabel = PAGE_ACCESS_PROFILES.find((item) => item.key === profile)?.label || profile;
+    const confirmed = await confirmAction(
+      `¿Aplicar el perfil "${profileLabel}" a ${user.username}? Esto reemplazará sus permisos actuales por página.`
+    );
+    if (!confirmed) return;
+
+    setApplyingProfileId(user.id);
+    try {
+      const response = await fetch(`${config.baseURL}/api/admin/users/${user.id}/page-access-profile`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ profile }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.message || 'No se pudo aplicar el perfil de permisos.');
+      }
+
+      notifyAuditStatus(data, data.message || 'Perfil de permisos aplicado.');
+      await refreshAdminData();
+    } catch (error) {
+      notify('error', error.message || 'No se pudo aplicar el perfil de permisos.');
+    } finally {
+      setApplyingProfileId(null);
     }
   };
 
@@ -392,15 +533,17 @@ const UserManagement = () => {
 
     const getAccess = (pageAccess, key) => {
       if (!pageAccess) return true;
+      let entry;
       if (typeof pageAccess.get === 'function') {
-        return pageAccess.get(key)?.access ?? true;
+        entry = pageAccess.get(key);
+      } else {
+        entry = pageAccess[key];
       }
-      return pageAccess[key]?.access ?? true;
+      return entry && typeof entry === 'object' ? entry.access !== false : entry !== false;
     };
 
     const currentPageAccess = getAccess(user.pageAccess, pageKey);
     const newAccess = !currentPageAccess;
-    console.log('[Frontend] Toggle page access:', { userId: user.id, pageKey, currentPageAccess, newAccess });
     setPageToggling((prev) => ({ ...prev, [`${user.id}:${pageKey}`]: true }));
 
     try {
@@ -412,13 +555,12 @@ const UserManagement = () => {
       });
 
       const data = await response.json();
-      console.log('[Frontend] Response:', data);
       if (!response.ok) {
         throw new Error(data.message || 'No se pudo cambiar el acceso de la página.');
       }
 
-      notify('success', `Acceso a ${pageKey} ${newAccess ? 'habilitado' : 'deshabilitado'} correctamente.`);
-      await loadUsers();
+      notifyAuditStatus(data, `Acceso a ${pageKey} ${newAccess ? 'habilitado' : 'deshabilitado'} correctamente.`);
+      await refreshAdminData();
     } catch (error) {
       notify('error', error.message || 'No se pudo cambiar el acceso de la página.');
     } finally {
@@ -438,7 +580,7 @@ const UserManagement = () => {
     } else {
       entry = user.pageAccess[pageKey];
     }
-    return entry ? entry.access : true;
+    return entry && typeof entry === 'object' ? entry.access !== false : entry !== false;
   };
 
   if (isLoading) {
@@ -554,13 +696,15 @@ const UserManagement = () => {
             <div>
               <p className="config-section-label">Listado</p>
               <h3>Usuarios registrados</h3>
+              <p>Desactivá cuentas para revocar el acceso sin borrar su historial. El borrado definitivo está reservado a superadministradores.</p>
             </div>
           </div>
 
-          <div className="user-search" style={{ marginBottom: 'var(--space-4)', display: 'flex', alignItems: 'center', gap: 'var(--space-3)', width: '100%' }}>
+          <div className="user-search" style={{ marginBottom: 'var(--space-4)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-3)', width: '100%' }}>
             <input
               type="text"
-              placeholder="Buscar por usuario..."
+              placeholder="Buscar por usuario o correo..."
+              aria-label="Buscar por usuario o correo"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               style={{
@@ -574,24 +718,41 @@ const UserManagement = () => {
                 fontSize: 'var(--text-md)',
               }}
             />
-            <button
-              type="button"
-              onClick={() => setOnlyActive((prev) => !prev)}
-              className={`save-button secondary${onlyActive ? ' active' : ''}`}
-              aria-pressed={onlyActive}
-              style={{ flexShrink: 0, ...(onlyActive ? { filter: 'brightness(1.15)', outline: '2px solid var(--color-border-focus)' } : {}) }}
+            <select
+              className="admin-select"
+              aria-label="Filtrar por rol"
+              value={roleFilter}
+              onChange={(event) => setRoleFilter(event.target.value)}
             >
-              {onlyActive ? 'Todos' : 'Activos'}
-            </button>
+              <option value="all">Todos los roles</option>
+              <option value="superAdmin">Super admin</option>
+              <option value="admin">Administrador</option>
+              <option value="manager">Manager</option>
+              <option value="coordinator">Coordinador</option>
+              <option value="technician">Técnico</option>
+              <option value="user">Usuario</option>
+              <option value="guest">Invitado</option>
+            </select>
+            <select
+              className="admin-select"
+              aria-label="Filtrar por estado"
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+            >
+              <option value="all">Todos los estados</option>
+              <option value="active">Activos</option>
+              <option value="disabled">Deshabilitados</option>
+              <option value="expired">Acceso vencido</option>
+            </select>
           </div>
 
           <div className="user-list">
-            {filteredUsers.length === 0 ? (
+            {visibleUsers.length === 0 ? (
               <div className="empty-state-card no-border">
-                <h3>{searchTerm ? 'No se encontraron usuarios.' : onlyActive ? 'No hay usuarios activos.' : 'No hay usuarios cargados.'}</h3>
+                <h3>{searchTerm || roleFilter !== 'all' || statusFilter !== 'all' ? 'No se encontraron usuarios con esos filtros.' : 'No hay usuarios cargados.'}</h3>
               </div>
             ) : (
-              filteredUsers.map((user) => {
+              visibleUsers.map((user) => {
                 const targetRole = normalizeRole(user.role);
                 const isSuperAdmin = targetRole === 'superAdmin';
                 const isCurrentUser = currentUser?.id === user.id;
@@ -599,6 +760,12 @@ const UserManagement = () => {
                   && !isCurrentUser
                   && (isSuperAdminRole(currentUser.role) || targetRole !== 'admin');
                 const isExpanded = expandedUserId === user.id;
+                const visiblePages = PAGE_ACCESS_LIST.filter((page) => {
+                  const search = pageAccessSearch.trim().toLowerCase();
+                  return !search
+                    || page.label.toLowerCase().includes(search)
+                    || page.key.toLowerCase().includes(search);
+                });
 
                 return (
                   <div key={user.id} className={`user-list-item ${isExpanded ? 'expanded' : ''}`}>
@@ -638,8 +805,28 @@ const UserManagement = () => {
 
                         <div className="user-page-access">
                           <div className="page-access-header">Acceso por página</div>
+                          <div className="user-search" style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)', marginBottom: 'var(--space-3)' }}>
+                            <input
+                              type="search"
+                              aria-label={`Buscar permisos de ${user.username}`}
+                              placeholder="Buscar página..."
+                              value={pageAccessSearch}
+                              onChange={(event) => setPageAccessSearch(event.target.value)}
+                            />
+                            {PAGE_ACCESS_PROFILES.map((profile) => (
+                              <button
+                                key={profile.key}
+                                type="button"
+                                className="save-button secondary"
+                                onClick={() => handleApplyPermissionProfile(user, profile.key)}
+                                disabled={!canEdit || applyingProfileId === user.id}
+                              >
+                                {applyingProfileId === user.id ? 'Aplicando…' : `Perfil ${profile.label}`}
+                              </button>
+                            ))}
+                          </div>
                           <div className="page-access-grid">
-                            {PAGE_ACCESS_LIST.map((page) => {
+                            {visiblePages.map((page) => {
                               const pageAccess = getPageAccess(user, page.key);
                               const isDisabled = !canEdit || isSuperAdmin || isCurrentUser;
                               const toggleId = `${user.id}:${page.key}`;
@@ -662,6 +849,7 @@ const UserManagement = () => {
                                 </div>
                               );
                             })}
+                            {visiblePages.length === 0 && <span>No se encontraron páginas.</span>}
                           </div>
                         </div>
 
@@ -681,9 +869,9 @@ const UserManagement = () => {
                               {resettingPasswordId === user.id ? 'Generando…' : 'Restablecer contraseña'}
                             </button>
                           )}
-                          {canEdit && !isSuperAdmin && (
+                          {canEdit && isSuperAdminRole(currentUser?.role) && !isSuperAdmin && (
                             <button type="button" className="delete-button" onClick={() => handleDelete(user.id, user.username)} disabled={isDeletingId === user.id}>
-                              {isDeletingId === user.id ? 'Eliminando...' : 'Eliminar'}
+                              {isDeletingId === user.id ? 'Eliminando...' : 'Borrar definitivamente'}
                             </button>
                           )}
                           {!canEdit && <span className="no-permissions-badge">Sin permisos</span>}
@@ -703,6 +891,75 @@ const UserManagement = () => {
               })
             )}
           </div>
+          {filteredUsers.length > USERS_PER_PAGE && (
+            <div className="admin-action-row" aria-label="Paginación de usuarios">
+              <button
+                type="button"
+                className="save-button secondary"
+                onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+                disabled={currentPage <= 1}
+              >
+                Anterior
+              </button>
+              <span>Página {currentPage} de {totalPages} · {filteredUsers.length} usuarios</span>
+              <button
+                type="button"
+                className="save-button secondary"
+                onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
+                disabled={currentPage >= totalPages}
+              >
+                Siguiente
+              </button>
+            </div>
+          )}
+        </section>
+
+        <section className="config-card">
+          <div className="config-card-header">
+            <div>
+              <p className="config-section-label">Trazabilidad</p>
+              <h3>Actividad administrativa</h3>
+              <p>Últimos 50 cambios de usuarios y permisos. Las contraseñas no se registran.</p>
+            </div>
+            <button type="button" className="save-button secondary" onClick={loadAuditLogs} disabled={isLoadingAudit}>
+              {isLoadingAudit ? 'Cargando…' : 'Actualizar historial'}
+            </button>
+          </div>
+
+          {auditLoadError ? (
+            <div className="empty-state-card no-border" role="alert">
+              <p>{auditLoadError}</p>
+            </div>
+          ) : isLoadingAudit ? (
+            <div className="empty-state-card no-border">
+              <p>Cargando historial…</p>
+            </div>
+          ) : auditLogs.length === 0 ? (
+            <div className="empty-state-card no-border">
+              <p>No hay acciones administrativas registradas.</p>
+            </div>
+          ) : (
+            <div className="user-list">
+              {auditLogs.map((event) => (
+                <div key={event.id} className="user-list-item">
+                  <div className="user-list-main">
+                    <div className="user-main-info">
+                      <strong>{AUDIT_ACTION_LABELS[event.action] || event.action}</strong>
+                      <span>
+                        {event.actorUsername} → {event.targetUsername || 'usuario eliminado'}
+                      </span>
+                      <span>{formatAuditDetails(event)}</span>
+                    </div>
+                  </div>
+                  <div className="user-meta">
+                    <time dateTime={event.createdAt}>
+                      {new Date(event.createdAt).toLocaleString('es-AR')}
+                    </time>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       </main>
     </div>

@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FiArrowUpRight } from 'react-icons/fi';
+import PropTypes from 'prop-types';
 import config from '../config';
 
 const toPageKey = (link = '') => {
@@ -17,7 +18,7 @@ const getPageAccess = (pageAccess, pageKey) => {
   } else {
     entry = pageAccess[pageKey];
   }
-  return entry ? entry.access : true;
+  return entry && typeof entry === 'object' ? entry.access !== false : entry !== false;
 };
 
 export function DashboardCard({ title = 'titleXD', link = 'linkXD', text = 'textXD', icon: Icon }) {
@@ -157,3 +158,10 @@ export function DashboardCard({ title = 'titleXD', link = 'linkXD', text = 'text
     </>
   );
 }
+
+DashboardCard.propTypes = {
+  title: PropTypes.string,
+  link: PropTypes.string,
+  text: PropTypes.string,
+  icon: PropTypes.elementType,
+};
