@@ -36,6 +36,8 @@ import PaginaPrueba from './pages/paginaPrueba';
 
 const AisLive = lazy(() => import('./pages/herramientasAIS/aisLive'));
 const DashEnlaces = lazy(() => import('./pages/enlaces/dashEnlaces'));
+const ManageResourceLinks = lazy(() => import('./pages/enlaces/manageResourceLinks'));
+const ResourceLinkDestinations = lazy(() => import('./pages/enlaces/resourceLinkDestinations'));
 
 const user = { name: 'Nuevo Usuario', loggedIn: 'True' };
 
@@ -83,6 +85,25 @@ const AppLayout = () => {
               element={(
                 <Suspense fallback={<div role="status">Cargando accesos…</div>}>
                   <ProtectedRoute pageKey="dashEnlaces" element={<DashEnlaces />} />
+                </Suspense>
+              )}
+            />
+            <Route
+              path="/manageResourceLinks"
+              element={(
+                <Suspense fallback={<div role="status">Cargando administración de enlaces…</div>}>
+                  <ProtectedRoute
+                    allowedRoles={['admin', 'superAdmin']}
+                    element={<ManageResourceLinks />}
+                  />
+                </Suspense>
+              )}
+            />
+            <Route
+              path="/resourceLinks/:id"
+              element={(
+                <Suspense fallback={<div role="status">Cargando opciones…</div>}>
+                  <ProtectedRoute pageKey="dashEnlaces" element={<ResourceLinkDestinations />} />
                 </Suspense>
               )}
             />

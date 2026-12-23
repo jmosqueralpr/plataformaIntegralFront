@@ -3,112 +3,86 @@ import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, us
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import PropTypes from 'prop-types';
-import { FiArrowUpRight, FiCloud, FiDownload, FiGlobe, FiHeadphones, FiLock, FiMove, FiShoppingCart, FiWifi } from 'react-icons/fi';
-import { Link } from 'react-router-dom';
+import {
+  FiArrowUpRight,
+  FiCloud,
+  FiDatabase,
+  FiDownload,
+  FiFileText,
+  FiFolder,
+  FiGlobe,
+  FiHeadphones,
+  FiLink,
+  FiLock,
+  FiMapPin,
+  FiMonitor,
+  FiMove,
+  FiSettings,
+  FiShield,
+  FiShoppingCart,
+  FiTool,
+  FiTruck,
+  FiWifi,
+} from 'react-icons/fi';
+import { Link, useNavigate } from 'react-router-dom';
 import AuthContext from '../../context/authContext';
+import config from '../../config';
 import '../../styles/enlaces.css';
 import { notify } from '../../utils/swal';
 
-const accessLinks = [
-  {
-    title: 'Backups en Dropbox',
-    category: 'Archivos',
-    description: 'Cargá fotos, derrotas y logs, o consultá las carpetas de cada embarcación.',
-    to: '/DropboxBackup',
-    icon: FiCloud,
-  },
-  {
-    title: 'Gestionar',
-    category: 'Descargas',
-    description: 'Accedé a las opciones de descarga e instalación del sistema.',
-    to: '/Gestionar',
-    icon: FiDownload,
-  },
-  {
-    title: 'Compras DYB',
-    category: 'Compras',
-    description: 'Ingresá al sistema de compras de DYB y a sus herramientas administrativas.',
-    to: '/comprasDYB',
-    icon: FiShoppingCart,
-  },
-  {
-    title: 'Compras VNA',
-    category: 'Compras',
-    description: 'Ingresá al sistema de compras de VNA y a sus herramientas administrativas.',
-    to: '/comprasVNA',
-    icon: FiShoppingCart,
-  },
-  {
-    title: 'Compras Emepa',
-    category: 'Compras',
-    description: 'Ingresá al sistema de compras de Emepa y a sus herramientas administrativas.',
-    to: '/comprasEmepa',
-    icon: FiShoppingCart,
-  },
-  {
-    title: 'Compras Hidrovia',
-    category: 'Compras',
-    description: 'Ingresá al sistema de compras de Hidrovia y a sus herramientas administrativas.',
-    to: '/comprasHidrovia',
-    icon: FiShoppingCart,
-  },
-  {
-    title: 'Gestor de contraseñas',
-    category: 'Seguridad',
-    description: 'Abrí Bitwarden para guardar y administrar tus accesos.',
-    to: '/GestorDeContraseñas',
-    icon: FiLock,
-  },
-  {
-    title: 'Ticketera Ears',
-    category: 'Soporte técnico',
-    description: 'Mesa de ayuda del servicio de outsourcing para el personal técnico.',
-    to: '/earsTicketera',
-    icon: FiHeadphones,
-  },
-  {
-    title: 'Plataforma Kyte',
-    category: 'Movistar',
-    description: 'Accedé a la plataforma Kyte de Movistar Argentina.',
-    to: 'https://kiteplatform-movistar-ar.telefonica.com/#/',
-    external: true,
-    icon: FiGlobe,
-  },
-  {
-    title: 'Portal Instant On',
-    category: 'Redes',
-    description: 'Ingresá al portal de HPE Instant On para administrar tus redes y dispositivos.',
-    to: 'https://portal.instant-on.hpe.com/login',
-    external: true,
-    icon: FiWifi,
-  },
-];
+const LINK_ICONS = {
+  cloud: FiCloud,
+  download: FiDownload,
+  shoppingCart: FiShoppingCart,
+  lock: FiLock,
+  headphones: FiHeadphones,
+  globe: FiGlobe,
+  wifi: FiWifi,
+  fileText: FiFileText,
+  folder: FiFolder,
+  settings: FiSettings,
+  tool: FiTool,
+  database: FiDatabase,
+  truck: FiTruck,
+  shield: FiShield,
+  monitor: FiMonitor,
+  mapPin: FiMapPin,
+};
 
 const getOrderStorageKey = (username) => `dyb-resource-links-order:${username || 'guest'}`;
 
-const loadAccessLinksOrder = (username) => {
+const loadAccessLinksOrder = (username, links) => {
   try {
     const savedOrder = JSON.parse(localStorage.getItem(getOrderStorageKey(username)) || 'null');
-    if (!Array.isArray(savedOrder)) return accessLinks;
+    if (!Array.isArray(savedOrder)) return links;
 
-    const linksByPath = new Map(accessLinks.map((link) => [link.to, link]));
-    const orderedPaths = [...new Set(savedOrder.filter((path) => linksByPath.has(path)))];
-    const orderedPathSet = new Set(orderedPaths);
+    const linksById = new Map(links.map((link) => [link._id, link]));
+    const idByDestination = new Map(
+      links.flatMap((link) => [
+        [link.to, link._id],
+        ...(link.legacyTo ? [[link.legacyTo, link._id]] : []),
+      ])
+    );
+    const orderedIds = [...new Set(savedOrder
+      .map((savedId) => (linksById.has(savedId) ? savedId : idByDestination.get(savedId)))
+      .filter(Boolean))];
+    const orderedIdSet = new Set(orderedIds);
 
     return [
-      ...orderedPaths.map((path) => linksByPath.get(path)),
-      ...accessLinks.filter((link) => !orderedPathSet.has(link.to)),
+      ...orderedIds.map((id) => linksById.get(id)),
+      ...links.filter((link) => !orderedIdSet.has(link._id)),
     ];
   } catch (error) {
     console.error('Error al cargar el orden de los accesos:', error);
-    return accessLinks;
+    return links;
   }
 };
 
 const SortableAccessCard = ({ item }) => {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.to });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item._id });
   const transformStyle = CSS.Transform.toString(transform);
   const CardLink = item.external ? 'a' : Link;
+  const Icon = LINK_ICONS[item.icon] || FiLink;
   const cardLinkProps = item.external
     ? { href: item.to, target: '_blank', rel: 'noopener noreferrer' }
     : { to: item.to };
@@ -125,13 +99,13 @@ const SortableAccessCard = ({ item }) => {
     >
       <CardLink className="enlaces-portal-card" {...cardLinkProps}>
         <span className="enlaces-portal-card-top">
-          <span className="enlaces-portal-icon"><item.icon aria-hidden="true" /></span>
+          <span className="enlaces-portal-icon"><Icon aria-hidden="true" /></span>
           <span className="enlaces-portal-category">{item.category}</span>
         </span>
         <h2>{item.title}</h2>
         <p>{item.description}</p>
         <span className="enlaces-portal-card-cta">
-          Abrir recurso <FiArrowUpRight aria-hidden="true" />
+          {item.isCollection ? 'Ver opciones' : 'Abrir recurso'} <FiArrowUpRight aria-hidden="true" />
         </span>
       </CardLink>
       <button
@@ -150,10 +124,12 @@ const SortableAccessCard = ({ item }) => {
 
 SortableAccessCard.propTypes = {
   item: PropTypes.shape({
+    _id: PropTypes.string.isRequired,
     category: PropTypes.string.isRequired,
     description: PropTypes.string.isRequired,
-    external: PropTypes.bool,
-    icon: PropTypes.elementType.isRequired,
+    external: PropTypes.bool.isRequired,
+    icon: PropTypes.string.isRequired,
+    isCollection: PropTypes.bool,
     title: PropTypes.string.isRequired,
     to: PropTypes.string.isRequired,
   }).isRequired,
@@ -161,7 +137,12 @@ SortableAccessCard.propTypes = {
 
 const DashEnlaces = () => {
   const { authUser } = useContext(AuthContext);
-  const [orderedLinks, setOrderedLinks] = useState(() => loadAccessLinksOrder(authUser));
+  const navigate = useNavigate();
+  const [orderedLinks, setOrderedLinks] = useState([]);
+  const [canManageLinks, setCanManageLinks] = useState(false);
+  const [isLoadingLinks, setIsLoadingLinks] = useState(true);
+  const [linksError, setLinksError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
@@ -172,14 +153,70 @@ const DashEnlaces = () => {
   }, []);
 
   useEffect(() => {
-    setOrderedLinks(loadAccessLinksOrder(authUser));
+    let isCurrent = true;
+
+    const fetchLinks = async () => {
+      setIsLoadingLinks(true);
+      setLinksError('');
+      try {
+        const response = await fetch(`${config.baseURL}/api/resource-links`, {
+          credentials: 'include',
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.message || 'No se pudieron cargar los accesos.');
+        }
+        if (!Array.isArray(data)) {
+          throw new Error('La respuesta del catálogo de enlaces no es válida.');
+        }
+
+        const links = data.map((link) => ({ ...link, _id: String(link._id) }));
+        if (isCurrent) setOrderedLinks(loadAccessLinksOrder(authUser, links));
+      } catch (error) {
+        console.error('Error al cargar los accesos:', error);
+        if (isCurrent) setLinksError(error.message || 'No se pudieron cargar los accesos.');
+      } finally {
+        if (isCurrent) setIsLoadingLinks(false);
+      }
+    };
+
+    fetchLinks();
+    return () => {
+      isCurrent = false;
+    };
+  }, [authUser, reloadKey]);
+
+  useEffect(() => {
+    let isCurrent = true;
+
+    const fetchProfile = async () => {
+      try {
+        const response = await fetch(`${config.baseURL}/api/profile`, {
+          credentials: 'include',
+        });
+        if (!response.ok) {
+          throw new Error('No se pudo consultar el perfil del usuario.');
+        }
+        const profile = await response.json();
+        const role = String(profile.role || '').toLowerCase().replace(/[_\s]+/g, '');
+        if (isCurrent) setCanManageLinks(role === 'admin' || role === 'superadmin');
+      } catch (error) {
+        console.error('Error al consultar el perfil para administrar enlaces:', error);
+        if (isCurrent) setCanManageLinks(false);
+      }
+    };
+
+    fetchProfile();
+    return () => {
+      isCurrent = false;
+    };
   }, [authUser]);
 
   const handleDragEnd = ({ active, over }) => {
     if (!over || active.id === over.id) return;
 
-    const oldIndex = orderedLinks.findIndex((link) => link.to === active.id);
-    const newIndex = orderedLinks.findIndex((link) => link.to === over.id);
+    const oldIndex = orderedLinks.findIndex((link) => link._id === String(active.id));
+    const newIndex = orderedLinks.findIndex((link) => link._id === String(over.id));
     if (oldIndex < 0 || newIndex < 0) return;
 
     const nextOrder = arrayMove(orderedLinks, oldIndex, newIndex);
@@ -188,7 +225,7 @@ const DashEnlaces = () => {
     try {
       localStorage.setItem(
         getOrderStorageKey(authUser),
-        JSON.stringify(nextOrder.map((link) => link.to))
+        JSON.stringify(nextOrder.map((link) => link._id))
       );
     } catch (error) {
       console.error('Error al guardar el orden de los accesos:', error);
@@ -205,21 +242,46 @@ const DashEnlaces = () => {
             <h1>Accesos y enlaces</h1>
             <p>Encontrá en un solo lugar las herramientas, descargas y carpetas que usás en tu trabajo diario.</p>
           </div>
-          <div className="enlaces-portal-meta" aria-label={`${accessLinks.length} accesos disponibles`}>
-            <strong>{accessLinks.length}</strong>
-            <span>accesos disponibles</span>
+          <div className="enlaces-portal-actions">
+            <div className="enlaces-portal-meta" aria-label={`${orderedLinks.length} accesos disponibles`}>
+              <strong>{orderedLinks.length}</strong>
+              <span>accesos disponibles</span>
+            </div>
+            {canManageLinks && (
+              <button
+                type="button"
+                className="btn btn-primary enlaces-admin-button"
+                onClick={() => navigate('/manageResourceLinks')}
+              >
+                Administrar enlaces
+              </button>
+            )}
           </div>
         </section>
 
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-          <SortableContext items={orderedLinks.map((link) => link.to)} strategy={rectSortingStrategy}>
-            <section className="enlaces-card-grid" aria-label="Herramientas y accesos">
-              {orderedLinks.map((item) => (
-                <SortableAccessCard key={item.to} item={item} />
-              ))}
-            </section>
-          </SortableContext>
-        </DndContext>
+        {isLoadingLinks && <p className="enlaces-status" role="status">Cargando accesos...</p>}
+        {!isLoadingLinks && linksError && (
+          <div className="enlaces-status enlaces-status-error" role="alert">
+            <span>{linksError}</span>
+            <button type="button" className="btn btn-secondary" onClick={() => setReloadKey((key) => key + 1)}>
+              Reintentar
+            </button>
+          </div>
+        )}
+        {!isLoadingLinks && !linksError && orderedLinks.length === 0 && (
+          <p className="enlaces-status">No hay enlaces activos disponibles.</p>
+        )}
+        {!isLoadingLinks && !linksError && orderedLinks.length > 0 && (
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+            <SortableContext items={orderedLinks.map((link) => link._id)} strategy={rectSortingStrategy}>
+              <section className="enlaces-card-grid" aria-label="Herramientas y accesos">
+                {orderedLinks.map((item) => (
+                  <SortableAccessCard key={item._id} item={item} />
+                ))}
+              </section>
+            </SortableContext>
+          </DndContext>
+        )}
       </main>
     </div>
   );
