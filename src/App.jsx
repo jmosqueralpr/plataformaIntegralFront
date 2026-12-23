@@ -13,7 +13,9 @@ import Login from './pages/login';
 import Dashboard from './pages/dashboard';
 import Configuration from './pages/configuration';
 import ComprasDyb from './pages/enlaces/comprasDYB';
+import ComprasVna from './pages/enlaces/comprasVNA';
 import ComprasEmepa from './pages/enlaces/comprasEmepa';
+import ComprasHidrovia from './pages/enlaces/comprasHidrovia';
 import GestorDeContraseñas from './pages/gestorDeContraseñas';
 import TaskManager from './pages/taskManager';
 import ExpirationTracker from './pages/expirationTracker';
@@ -80,7 +82,9 @@ const AppLayout = () => {
             <Route path="/Gestionar" element={<ProtectedRoute pageKey="gestionar" element={<Gestionar />} />} />
             <Route path="/earsTicketera" element={<ProtectedRoute pageKey="earsTicketera" element={<EarsTicketera />} />} />
             <Route path="/comprasDYB" element={<ProtectedRoute pageKey="comprasDYB" element={<ComprasDyb />} />} />
+            <Route path="/comprasVNA" element={<ProtectedRoute pageKey="comprasVNA" element={<ComprasVna />} />} />
             <Route path="/comprasEmepa" element={<ProtectedRoute pageKey="comprasEmepa" element={<ComprasEmepa />} />} />
+            <Route path="/comprasHidrovia" element={<ProtectedRoute pageKey="comprasHidrovia" element={<ComprasHidrovia />} />} />
             <Route path="/DropboxBackup" element={<ProtectedRoute pageKey="dropboxBackup" element={<DropboxBackup />} />} />
 
             <Route path="/DashboardBaseAIS" element={<ProtectedRoute pageKey="dashboardBaseAIS" element={<DashboardBaseAIS />} />} />

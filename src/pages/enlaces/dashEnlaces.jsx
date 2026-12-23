@@ -26,10 +26,24 @@ const accessLinks = [
     icon: FiShoppingCart,
   },
   {
+    title: 'Compras VNA',
+    category: 'Compras',
+    description: 'Ingresá al sistema de compras de VNA y a sus herramientas administrativas.',
+    to: '/comprasVNA',
+    icon: FiShoppingCart,
+  },
+  {
     title: 'Compras Emepa',
     category: 'Compras',
     description: 'Ingresá al sistema de compras de Emepa y a sus herramientas administrativas.',
     to: '/comprasEmepa',
+    icon: FiShoppingCart,
+  },
+  {
+    title: 'Compras Hidrovia',
+    category: 'Compras',
+    description: 'Ingresá al sistema de compras de Hidrovia y a sus herramientas administrativas.',
+    to: '/comprasHidrovia',
     icon: FiShoppingCart,
   },
   {
