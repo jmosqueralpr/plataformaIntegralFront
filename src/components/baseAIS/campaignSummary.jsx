@@ -1,12 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { confirmAction, notify } from '../../utils/swal';
-
-const formatCampaignYearLabel = (year) => {
-  const shortYear = String(year).slice(-2);
-  const nextYear = Number(shortYear) + 1;
-  return `${shortYear}/${String(nextYear).padStart(2, '0')}`;
-};
+import { formatCampaignYearLabel, getCurrentCampaignStartYear } from '../../utils/campaignPeriod';
 
 const CAMPAIGN_STATUS_LABELS = {
   planificada: 'Planificada',
@@ -60,6 +55,7 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
 
   useEffect(() => {
     const sorted = [...(campaigns || [])].sort((a, b) => b.anio - a.anio);
+    const currentCampaignStartYear = getCurrentCampaignStartYear();
     
     // Reset ref when campaigns becomes available (new base loaded)
     if (prevCampaignsLength.current === 0 && sorted.length > 0) {
@@ -68,7 +64,11 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
     prevCampaignsLength.current = sorted.length;
 
     if (isInitialLoad.current) {
-      setCampaign(sorted[0] || null);
+      setCampaign(
+        sorted.find((item) => item.anio === currentCampaignStartYear)
+          || sorted[0]
+          || null
+      );
       isInitialLoad.current = false;
     }
   }, [campaigns]);
@@ -89,6 +89,7 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
   const addCampaignButtonLabel = newYear
     ? `+ Agregar campaña ${formatCampaignYearLabel(Number(newYear))}`
     : '+ Agregar campaña';
+  const currentCampaignStartYear = getCurrentCampaignStartYear();
 
   if (!campaigns?.length) {
     return (
@@ -108,7 +109,7 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
               onChange={(e) => setNewYear(e.target.value)}
               className="year-select"
             >
-              {Array.from({ length: new Date().getFullYear() + 1 - 2010 }, (_, i) => 2010 + i)
+              {Array.from({ length: currentCampaignStartYear + 2 - 2010 }, (_, i) => 2010 + i)
                 .reverse()
                 .map(year => (
                   <option key={year} value={year}>
@@ -235,6 +236,7 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
   };
 
   const campaignStatus = getCampaignStatus(campaign);
+  const isCurrentCampaign = campaign.anio === currentCampaignStartYear;
 
   return (
     <div className="base-info-card campaign-card">
@@ -242,6 +244,7 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
         <div className="campaign-title-wrap">
           <span className="campaign-eyebrow">Resumen anual</span>
           <h3>Campaña {formatCampaignYearLabel(campaign.anio)}</h3>
+          {isCurrentCampaign && <span className="badge badge-sm badge-info">Campaña actual</span>}
         </div>
 
         <span className={`badge badge-lg campaign-status-pill ${CAMPAIGN_STATUS_BADGE_CLASSES[campaignStatus]}`}>
@@ -520,8 +523,10 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
               type="button"
               className={`btn btn-sm ${campaign._id === c._id ? 'btn-primary' : 'btn-secondary'} year-btn-small`}
               onClick={() => setCampaign(c)}
+              aria-label={`Campaña ${formatCampaignYearLabel(c.anio)}${c.anio === currentCampaignStartYear ? ', campaña actual' : ''}`}
+              title={c.anio === currentCampaignStartYear ? 'Campaña actual' : undefined}
             >
-              {formatCampaignYearLabel(c.anio)}
+              {formatCampaignYearLabel(c.anio)}{c.anio === currentCampaignStartYear ? ' · Actual' : ''}
             </button>
           ))}
         </div>

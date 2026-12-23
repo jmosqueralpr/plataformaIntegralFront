@@ -7,6 +7,7 @@ import PhotoGallery from '../components/baseAIS/photoGallery';
 import AuthContext from '../context/authContext';
 import config from '../config';
 import { notify, confirmAction } from '../utils/swal';
+import { formatCampaignYearLabel, getCurrentCampaignStartYear } from '../utils/campaignPeriod';
 
 const formatEventDate = (value) => {
   if (!value) return 'Sin fecha';
@@ -25,7 +26,7 @@ const BaseAIS = () => {
   const [base, setBase] = useState(null);
   const [campaigns, setCampaigns] = useState([]);
   const [events, setEvents] = useState([]);
-  const [newYear, setNewYear] = useState('');
+  const [newYear, setNewYear] = useState(String(getCurrentCampaignStartYear()));
   const [pageError, setPageError] = useState(null);
   const [eventModalOpen, setEventModalOpen] = useState(false);
   const [editingEventId, setEditingEventId] = useState(null);
@@ -49,8 +50,7 @@ const BaseAIS = () => {
     };
   }, [eventModalOpen]);
 
-  const currentYear = new Date().getFullYear();
-  const maxYear = currentYear + 1;
+  const currentCampaignStartYear = getCurrentCampaignStartYear();
 
   const toInputDate = (value) => {
     if (!value) return '';
@@ -283,15 +283,14 @@ const BaseAIS = () => {
         const data = await response.json();
         setCampaigns(data);
 
-        // Auto-crear campaña del año actual si no hay ninguna
+        // Auto-crear la campaña vigente si no hay ninguna
         if (data.length === 0) {
-          const currentYear = new Date().getFullYear();
           try {
             const createResponse = await fetch(`${config.baseURL}/api/base-anual`, {
               method: 'POST',
               credentials: 'include',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ base_id: baseId, anio: currentYear })
+              body: JSON.stringify({ base_id: baseId, anio: currentCampaignStartYear })
             });
             if (createResponse.ok) {
               const created = await createResponse.json();
@@ -310,7 +309,7 @@ const BaseAIS = () => {
     fetchCampaigns();
     fetchEvents();
 
-  }, [baseId]);
+  }, [baseId, currentCampaignStartYear]);
 
   /* Actualizar bases */
 
@@ -384,7 +383,7 @@ const BaseAIS = () => {
           )
         );
 
-        notify('success', `Campaña ${savedCampaign.anio} actualizada`);
+        notify('success', `Campaña ${formatCampaignYearLabel(savedCampaign.anio)} actualizada`);
       } catch (error) {
         console.error(error);
         notify('error', 'No se pudo guardar la campaña');
@@ -452,8 +451,7 @@ const BaseAIS = () => {
 
     const handleAddCampaign = async () => {
       const year = Number(newYear);
-      const currentYear = new Date().getFullYear();
-      const maxYear = currentYear + 1;
+      const maxYear = currentCampaignStartYear + 1;
 
       if (!newYear) {
         notify('warning', 'Ingresá un año');
@@ -475,13 +473,13 @@ const BaseAIS = () => {
       // 🚫 evitar duplicados en frontend (opcional pero recomendable)
       const exists = campaigns.some(c => c.anio === year);
       if (exists) {
-        notify('warning', `La campaña ${year} ya existe`);
+        notify('warning', `La campaña ${formatCampaignYearLabel(year)} ya existe`);
         return;
       }
 
       const confirmed = await confirmAction('', {
         html: `
-          <p style="margin-bottom: 8px;">¿Querés crear la campaña <b>${year}</b>?</p>
+          <p style="margin-bottom: 8px;">¿Querés crear la campaña <b>${formatCampaignYearLabel(year)}</b>?</p>
           <p style="font-size: 12px; opacity: 0.8;">⚠️ Solo un administrador podrá eliminarla.</p>`,
         confirmButtonText: 'Crear',
         confirmButtonColor: '#16a34a',
@@ -526,6 +524,7 @@ const BaseAIS = () => {
 
       {/* RESUMEN ÚLTIMA CAMPAÑA */}
       <CampaignSummary
+        key={baseId}
         campaigns={campaigns}
         onSave={handleSaveCampaign}
         onAdd={handleAddCampaign}

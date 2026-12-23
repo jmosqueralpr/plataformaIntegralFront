@@ -4,6 +4,7 @@ import AuthContext from '../context/authContext';
 import config from '../config';
 import { notify, confirmAction } from '../utils/swal';
 import { autoFitWorksheet, loadXlsx } from '../utils/excelExport';
+import { formatCampaignYearLabel, getCurrentCampaignStartYear } from '../utils/campaignPeriod';
 
 import '../styles/dashboardBaseAIS.css';
 
@@ -32,7 +33,7 @@ const DashboardBaseAIS = () => {
   // Export modal state
   const [showExportModal, setShowExportModal] = useState(false);
   const [showExportSubmenu, setShowExportSubmenu] = useState(false);
-  const [exportYear, setExportYear] = useState(new Date().getFullYear());
+  const [exportYear, setExportYear] = useState(getCurrentCampaignStartYear());
   const [exportLoading, setExportLoading] = useState(false);
   const [availableYears, setAvailableYears] = useState([]);
 
@@ -48,6 +49,7 @@ const DashboardBaseAIS = () => {
 
   const { authUser } = useContext(AuthContext);
   const navigate = useNavigate();
+  const currentCampaignStartYear = getCurrentCampaignStartYear();
 
   const descripcionBaseRef = useRef(null);
   const descripcionAisRxRef = useRef(null);
@@ -252,8 +254,12 @@ const DashboardBaseAIS = () => {
 
       const years = Array.from(yearSet).sort((a, b) => b - a);
       setAvailableYears(years);
-      if (years.length > 0 && !years.includes(exportYear)) {
-        setExportYear(years[0]);
+      if (years.length > 0) {
+        setExportYear(
+          years.includes(currentCampaignStartYear)
+            ? currentCampaignStartYear
+            : years[0]
+        );
       }
     } catch (error) {
       console.error('Error fetching available years:', error);
@@ -398,15 +404,12 @@ const DashboardBaseAIS = () => {
       const items = await fetchCampaignsByYear(exportYear);
 
       if (items.length === 0) {
-        notify('warning', `No hay elementos a enviar para la campaña ${String(exportYear).slice(-2)}/${String(Number(String(exportYear).slice(-2)) + 1).toString().padStart(2, '0')}`);
+        notify('warning', `No hay elementos a enviar para la campaña ${formatCampaignYearLabel(exportYear)}`);
         setExportLoading(false);
         return;
       }
 
-      // Format year for title (e.g., 2025 -> "25/26")
-      const shortYear = String(exportYear).slice(-2);
-      const nextYear = Number(shortYear) + 1;
-      const campaignLabel = `${shortYear}/${String(nextYear).padStart(2, '0')}`;
+      const campaignLabel = formatCampaignYearLabel(exportYear);
 
       // Items are sent at end of NEXT year (campaign 25/26 -> sent end of 2026)
       const sendYear = exportYear + 1;
@@ -837,7 +840,7 @@ const DashboardBaseAIS = () => {
             </p>
 
             <div className="export-field">
-              <label>Año de campaña</label>
+              <label>Campaña</label>
               <select
                 value={exportYear}
                 onChange={(e) => setExportYear(Number(e.target.value))}
