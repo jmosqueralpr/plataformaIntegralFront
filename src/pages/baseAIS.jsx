@@ -328,7 +328,8 @@ const BaseAIS = () => {
     );
 
     if (!response.ok) {
-      throw new Error(`Error ${response.status}`);
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.message || `Error ${response.status}`);
     }
 
     const savedBase = await response.json();
@@ -337,7 +338,7 @@ const BaseAIS = () => {
     notify('success', 'Base actualizada correctamente');
   } catch (error) {
     console.error(error);
-    notify('error', 'No se pudieron guardar los cambios');
+    notify('error', error.message || 'No se pudieron guardar los cambios');
   }
 };
 

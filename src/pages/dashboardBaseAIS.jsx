@@ -103,7 +103,10 @@ const DashboardBaseAIS = () => {
         headers: { 'Content-Type': 'application/json' },
       });
 
-      if (!response.ok) throw new Error();
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error.message || `Error ${response.status}`);
+      }
 
       const data = await response.json();
       setBases(data);
@@ -203,8 +206,8 @@ const DashboardBaseAIS = () => {
       } else {
         fetchBases();
       }
-    } catch {
-      notify('error', editingBaseId ? 'Error al actualizar la base' : 'Error al crear la base');
+    } catch (error) {
+      notify('error', error.message || (editingBaseId ? 'Error al actualizar la base' : 'Error al crear la base'));
     }
   };
 
