@@ -7,6 +7,16 @@ import '../styles/login.css';
 import config from '../../src/config';
 import { notify } from '../utils/swal';
 
+const notifyAccessPeriod = ({ accessDaysRemaining, accessExpiresOn }) => {
+  if (!Number.isInteger(accessDaysRemaining) || typeof accessExpiresOn !== 'string') return;
+
+  const [year, month, day] = accessExpiresOn.split('-');
+  const expiryDate = `${day}/${month}/${year}`;
+  const message = accessDaysRemaining === 0
+    ? `Tu acceso vence hoy (${expiryDate}).`
+    : `Te quedan ${accessDaysRemaining} día${accessDaysRemaining === 1 ? '' : 's'} de acceso, hasta el ${expiryDate}.`;
+  notify('warning', message);
+};
 
 const Login = () => {
   const { setAuthUser, login, setExpirationSummary } = useContext(AuthContext);
@@ -27,15 +37,16 @@ const Login = () => {
         body: JSON.stringify({ username, password }),
       });
 
+      const data = await response.json();
       if (!response.ok) {
-        notify('error', 'Usuario o contraseña incorrectos');
+        notify('error', data.message || 'Usuario o contraseña incorrectos');
         return;
       }
 
-      const data = await response.json();
       setAuthUser(data.username);
       login();
       setExpirationSummary(data.expirationSummary || null);
+      notifyAccessPeriod(data);
 
       navigate(data.mustChangePassword ? '/change-password' : '/dashboard');
     } catch {
@@ -57,15 +68,16 @@ const Login = () => {
         body: JSON.stringify({ username: 'invitado', password: 'invitado' }),
       });
 
+      const data = await response.json();
       if (!response.ok) {
-        notify('error', 'No está habilitado el acceso de invitado.');
+        notify('error', data.message || 'No está habilitado el acceso de invitado.');
         return;
       }
 
-      const data = await response.json();
       setAuthUser(data.username);
       login();
       setExpirationSummary(data.expirationSummary || null);
+      notifyAccessPeriod(data);
 
       navigate(data.mustChangePassword ? '/change-password' : '/dashboard');
     } catch {

@@ -10,6 +10,21 @@ const emptyForm = {
   email: '',
   role: 'user',
   phone: '',
+  accessExpiresOn: '',
+};
+
+const formatAccessExpiry = (date) => {
+  if (!date) return '';
+  const [year, month, day] = date.split('-');
+  return `${day}/${month}/${year}`;
+};
+
+const getAccessPeriodLabel = (user) => {
+  if (!user.accessExpiresOn) return 'Acceso sin vencimiento';
+  const date = formatAccessExpiry(user.accessExpiresOn);
+  if (user.accessDaysRemaining < 0) return `Acceso vencido el ${date}`;
+  if (user.accessDaysRemaining === 0) return `Vence hoy (${date})`;
+  return `Vence el ${date}; quedan ${user.accessDaysRemaining} días`;
 };
 
 const showTemporaryPassword = (password) => Swal.fire({
@@ -206,6 +221,7 @@ const UserManagement = () => {
         email: form.email.trim(),
         role: normalizeRole(form.role),
         phone: form.phone.trim(),
+        accessExpiresOn: form.accessExpiresOn || null,
       };
 
       const url = editingId
@@ -249,6 +265,7 @@ const UserManagement = () => {
       email: user.email,
       role: normalizeRole(user.role),
       phone: user.phone || '',
+      accessExpiresOn: user.accessExpiresOn || '',
     });
   };
 
@@ -496,6 +513,16 @@ const UserManagement = () => {
               <label htmlFor="user-phone">Teléfono</label>
               <input id="user-phone" name="phone" value={form.phone} onChange={handleChange} placeholder="+54 11 1234 5678" />
 
+              <label htmlFor="user-access-expires-on">Vencimiento de acceso (opcional)</label>
+              <input
+                id="user-access-expires-on"
+                type="date"
+                name="accessExpiresOn"
+                value={form.accessExpiresOn}
+                onChange={handleChange}
+              />
+              <small>El usuario podrá acceder hasta esa fecha. Dejalo vacío para no limitar el acceso.</small>
+
               <label htmlFor="user-role">Rol</label>
               <select id="user-role" name="role" value={form.role} onChange={handleChange} className="admin-select">
                 <option value="admin">Administrador</option>
@@ -590,6 +617,7 @@ const UserManagement = () => {
                         <div className="user-list-detail">
                           <div className="user-main-info">
                             <span>{user.email}</span>
+                            <span>{getAccessPeriodLabel(user)}</span>
                           </div>
 
                           <div className="user-access-toggle">

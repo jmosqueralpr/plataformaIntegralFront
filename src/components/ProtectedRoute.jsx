@@ -17,6 +17,7 @@ const ProtectedRoute = ({ element, pageKey, allowedRoles }) => {
   const [role, setRole] = useState(null);
   const [mustChangePassword, setMustChangePassword] = useState(false);
   const [sessionExpired, setSessionExpired] = useState(false);
+  const [accessExpired, setAccessExpired] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -40,6 +41,7 @@ const ProtectedRoute = ({ element, pageKey, allowedRoles }) => {
         } else {
           setMustChangePassword(data.mustChangePassword === true);
           setSessionExpired(response.status === 401);
+          setAccessExpired(data.accessExpired === true);
           setPageAccess({});
           setIsActive(false);
         }
@@ -71,6 +73,15 @@ const ProtectedRoute = ({ element, pageKey, allowedRoles }) => {
 
   if (mustChangePassword) {
     return <Navigate to="/change-password" replace />;
+  }
+
+  if (accessExpired) {
+    return (
+      <div style={{ padding: '40px', textAlign: 'center' }}>
+        <h2>Período de acceso vencido</h2>
+        <p>Contactá a un administrador para solicitar una extensión del acceso.</p>
+      </div>
+    );
   }
 
   // Si el usuario está deshabilitado, mostrar mensaje de acceso denegado
