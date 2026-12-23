@@ -3,7 +3,7 @@ import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, us
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import PropTypes from 'prop-types';
-import { FiArrowUpRight, FiCloud, FiDownload, FiHeadphones, FiLock, FiMove, FiShoppingCart } from 'react-icons/fi';
+import { FiArrowUpRight, FiCloud, FiDownload, FiGlobe, FiHeadphones, FiLock, FiMove, FiShoppingCart, FiWifi } from 'react-icons/fi';
 import { Link } from 'react-router-dom';
 import AuthContext from '../../context/authContext';
 import '../../styles/enlaces.css';
@@ -66,6 +66,22 @@ const accessLinks = [
     to: '/earsTicketera',
     icon: FiHeadphones,
   },
+  {
+    title: 'Plataforma Kyte',
+    category: 'Movistar',
+    description: 'Accedé a la plataforma Kyte de Movistar Argentina.',
+    to: 'https://kiteplatform-movistar-ar.telefonica.com/#/',
+    external: true,
+    icon: FiGlobe,
+  },
+  {
+    title: 'Portal Instant On',
+    category: 'Redes',
+    description: 'Ingresá al portal de HPE Instant On para administrar tus redes y dispositivos.',
+    to: 'https://portal.instant-on.hpe.com/login',
+    external: true,
+    icon: FiWifi,
+  },
 ];
 
 const getOrderStorageKey = (username) => `dyb-resource-links-order:${username || 'guest'}`;
@@ -92,6 +108,10 @@ const loadAccessLinksOrder = (username) => {
 const SortableAccessCard = ({ item }) => {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.to });
   const transformStyle = CSS.Transform.toString(transform);
+  const CardLink = item.external ? 'a' : Link;
+  const cardLinkProps = item.external
+    ? { href: item.to, target: '_blank', rel: 'noopener noreferrer' }
+    : { to: item.to };
 
   return (
     <article
@@ -103,7 +123,7 @@ const SortableAccessCard = ({ item }) => {
         zIndex: isDragging ? 2 : undefined,
       }}
     >
-      <Link className="enlaces-portal-card" to={item.to}>
+      <CardLink className="enlaces-portal-card" {...cardLinkProps}>
         <span className="enlaces-portal-card-top">
           <span className="enlaces-portal-icon"><item.icon aria-hidden="true" /></span>
           <span className="enlaces-portal-category">{item.category}</span>
@@ -113,7 +133,7 @@ const SortableAccessCard = ({ item }) => {
         <span className="enlaces-portal-card-cta">
           Abrir recurso <FiArrowUpRight aria-hidden="true" />
         </span>
-      </Link>
+      </CardLink>
       <button
         type="button"
         className="enlaces-card-drag-handle"
@@ -132,6 +152,7 @@ SortableAccessCard.propTypes = {
   item: PropTypes.shape({
     category: PropTypes.string.isRequired,
     description: PropTypes.string.isRequired,
+    external: PropTypes.bool,
     icon: PropTypes.elementType.isRequired,
     title: PropTypes.string.isRequired,
     to: PropTypes.string.isRequired,
