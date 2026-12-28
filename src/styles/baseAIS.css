@@ -6,8 +6,16 @@
    ======================================================================== */
 
 .base-container {
-  max-width: 90%;
-  margin: auto;
+  width: 100%;
+  min-height: 100vh;
+  max-width: none;
+  margin: 0;
+  padding: var(--space-6) 5% var(--space-8);
+  box-sizing: border-box;
+  background:
+    radial-gradient(circle at top left, var(--color-info-glow), transparent 26%),
+    linear-gradient(180deg, var(--color-bg-primary) 0%, var(--color-bg-secondary) 100%);
+  color: var(--color-text-primary);
 }
 
 /* Header - usa .page-header del Design System */
