@@ -21,8 +21,8 @@
 .base-floating-save {
   position: fixed;
   right: var(--space-6);
-  bottom: var(--space-6);
-  z-index: var(--z-sticky);
+  bottom: calc(var(--space-6) + 55px);
+  z-index: var(--z-header);
   min-height: 48px;
   padding: var(--space-3) var(--space-5);
   box-shadow: var(--shadow-xl);
@@ -1382,7 +1382,7 @@ fieldset.base-info-card {
 @media (max-width: 600px) {
   .base-floating-save {
     right: var(--space-4);
-    bottom: var(--space-4);
+    bottom: calc(var(--space-4) + 55px);
     width: auto;
   }
 
