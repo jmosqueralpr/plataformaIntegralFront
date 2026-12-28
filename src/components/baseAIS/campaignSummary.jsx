@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import PropTypes from 'prop-types';
 import { FiTrash2 } from 'react-icons/fi';
 import config from '../../config';
@@ -44,16 +44,39 @@ const normalizeAEnviar = (val) => {
   return [];
 };
 
+const buildCampaignPayload = (campaign, aEnviarItems, deliveredItems) => {
+  const campaignStatus = getCampaignStatus(campaign);
+  return {
+    ...campaign,
+    necesidades_campania: campaign.necesidades_campania ?? campaign.tareas_a_realizar ?? '',
+    a_enviar: aEnviarItems,
+    elementos_entregados: deliveredItems,
+    estado_campania: campaignStatus,
+    tareas_ejecutadas: campaign.tareas_ejecutadas ?? '',
+    tareas_pendientes: campaign.tareas_pendientes ?? campaign.tareas_proxima_campania ?? '',
+    enviado: campaignStatus !== 'planificada',
+    fecha_envio: campaign.fecha_envio || null,
+    referencia_envio: campaign.referencia_envio || '',
+    fecha_recepcion: campaign.fecha_recepcion || null,
+    tareas_a_realizar: campaign.necesidades_campania ?? campaign.tareas_a_realizar ?? '',
+    tareas_proxima_campania: campaign.tareas_pendientes ?? campaign.tareas_proxima_campania ?? ''
+  };
+};
+
 const CampaignSummary = ({
   campaigns,
+  campaignDrafts = {},
   onSave,
   onAdd,
   onDelete,
   onRemitosChange,
+  onDraftChange,
+  isSavingChanges,
   newYear,
   setNewYear
 }) => {
   const [campaign, setCampaign] = useState(null);
+  const [savingCurrentCampaign, setSavingCurrentCampaign] = useState(false);
   const [uploadingRemitoType, setUploadingRemitoType] = useState('');
   const [deletingRemitoId, setDeletingRemitoId] = useState('');
   const [aEnviarItems, setAEnviarItems] = useState([]);
@@ -66,6 +89,20 @@ const CampaignSummary = ({
   const prevCampaignsLength = useRef(0);
   const deliveryRemitosInput = useRef(null);
   const receiptRemitosInput = useRef(null);
+  const onDraftChangeRef = useRef(onDraftChange);
+
+  useEffect(() => {
+    onDraftChangeRef.current = onDraftChange;
+  }, [onDraftChange]);
+
+  const selectCampaign = useCallback((selectedCampaign) => {
+    setCampaign(selectedCampaign);
+    setAEnviarItems(normalizeAEnviar(selectedCampaign?.a_enviar));
+    setDeliveredItems(
+      normalizeAEnviar(selectedCampaign?.elementos_entregados)
+        .map(({ nombre, cantidad }) => ({ nombre, cantidad }))
+    );
+  }, []);
 
   useEffect(() => {
     const sorted = [...(campaigns || [])].sort((a, b) => b.anio - a.anio);
@@ -78,22 +115,23 @@ const CampaignSummary = ({
     prevCampaignsLength.current = sorted.length;
 
     if (isInitialLoad.current) {
-      setCampaign(
-        sorted.find((item) => item.anio === currentCampaignStartYear)
-          || sorted[0]
-          || null
+      const selectedCampaign = sorted.find((item) => item.anio === currentCampaignStartYear)
+        || sorted[0]
+        || null;
+      selectCampaign(
+        selectedCampaign
+          ? campaignDrafts[selectedCampaign._id] || selectedCampaign
+          : null
       );
       isInitialLoad.current = false;
     }
-  }, [campaigns]);
+  }, [campaigns, campaignDrafts, selectCampaign]);
 
   useEffect(() => {
-    setAEnviarItems(normalizeAEnviar(campaign?.a_enviar));
-    setDeliveredItems(
-      normalizeAEnviar(campaign?.elementos_entregados)
-        .map(({ nombre, cantidad }) => ({ nombre, cantidad }))
-    );
-  }, [campaign]);
+    if (campaign) {
+      onDraftChangeRef.current(buildCampaignPayload(campaign, aEnviarItems, deliveredItems));
+    }
+  }, [campaign, aEnviarItems, deliveredItems]);
 
   // Si hay campañas pero campaign es null (estado inicial), no renderizar aún
   if (campaigns?.length && !campaign) {
@@ -225,28 +263,17 @@ const CampaignSummary = ({
   };
 
   const buildPayload = () => {
-    const campaignStatus = getCampaignStatus(campaign);
-    const payload = {
-      ...campaign,
-      necesidades_campania: campaign.necesidades_campania ?? campaign.tareas_a_realizar ?? '',
-      a_enviar: aEnviarItems,
-      elementos_entregados: deliveredItems,
-      estado_campania: campaignStatus,
-      tareas_ejecutadas: campaign.tareas_ejecutadas ?? '',
-      tareas_pendientes: campaign.tareas_pendientes ?? campaign.tareas_proxima_campania ?? '',
-      enviado: campaignStatus !== 'planificada',
-      fecha_envio: campaign.fecha_envio || null,
-      referencia_envio: campaign.referencia_envio || '',
-      fecha_recepcion: campaign.fecha_recepcion || null,
-      tareas_a_realizar: campaign.necesidades_campania ?? campaign.tareas_a_realizar ?? '',
-      tareas_proxima_campania: campaign.tareas_pendientes ?? campaign.tareas_proxima_campania ?? '',
-    };
-
-    return payload;
+    return buildCampaignPayload(campaign, aEnviarItems, deliveredItems);
   };
 
-  const handleSave = () => {
-    if (onSave) onSave(buildPayload());
+  const handleSave = async () => {
+    if (!onSave) return;
+    setSavingCurrentCampaign(true);
+    try {
+      await onSave(buildPayload());
+    } finally {
+      setSavingCurrentCampaign(false);
+    }
   };
 
   const handleRemitoUpload = async (event, type) => {
@@ -353,9 +380,10 @@ const CampaignSummary = ({
 
   const campaignStatus = getCampaignStatus(campaign);
   const isCurrentCampaign = campaign.anio === currentCampaignStartYear;
+  const formDisabled = isSavingChanges || savingCurrentCampaign;
 
   return (
-    <div className="base-info-card campaign-card">
+    <fieldset className="base-info-card campaign-card" disabled={formDisabled}>
       <div className="campaign-header-row">
         <div className="campaign-title-wrap">
           <span className="campaign-eyebrow">Resumen anual</span>
@@ -704,7 +732,7 @@ const CampaignSummary = ({
               key={c._id}
               type="button"
               className={`btn btn-sm ${campaign._id === c._id ? 'btn-primary' : 'btn-secondary'} year-btn-small`}
-              onClick={() => setCampaign(c)}
+              onClick={() => selectCampaign(campaignDrafts[c._id] || c)}
               aria-label={`Campaña ${formatCampaignYearLabel(c.anio)}${c.anio === currentCampaignStartYear ? ', campaña actual' : ''}`}
               title={c.anio === currentCampaignStartYear ? 'Campaña actual' : undefined}
             >
@@ -719,11 +747,12 @@ const CampaignSummary = ({
           Guardar cambios
         </button>
       </div>
-    </div>
+    </fieldset>
   );
 };
 
 CampaignSummary.propTypes = {
+  campaignDrafts: PropTypes.objectOf(PropTypes.object),
   campaigns: PropTypes.arrayOf(PropTypes.shape({
     _id: PropTypes.string,
     anio: PropTypes.number.isRequired
@@ -733,7 +762,9 @@ CampaignSummary.propTypes = {
   onDelete: PropTypes.func,
   newYear: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
   setNewYear: PropTypes.func.isRequired,
-  onRemitosChange: PropTypes.func.isRequired
+  onRemitosChange: PropTypes.func.isRequired,
+  onDraftChange: PropTypes.func.isRequired,
+  isSavingChanges: PropTypes.bool
 };
 
 export default CampaignSummary;

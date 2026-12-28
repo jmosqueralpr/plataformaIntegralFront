@@ -1,13 +1,22 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 
-const BaseInfoCard = ({ base, setBase, onSave }) => {
+const BaseInfoCard = ({
+  base,
+  setBase,
+  onSave,
+  onDirtyChange,
+  isSavingChanges
+}) => {
+  const [savingBase, setSavingBase] = useState(false);
   const descripcionBaseRef = useRef(null);
   const descripcionAisRxRef = useRef(null);
   const descripcionAisTxRef = useRef(null);
 
   const handleChange = (field, value) => {
-    setBase({ ...base, [field]: value });
+    const updatedBase = { ...base, [field]: value };
+    setBase(updatedBase);
+    onDirtyChange(updatedBase);
   };
 
   const resizeTextarea = (ref) => {
@@ -25,6 +34,15 @@ const BaseInfoCard = ({ base, setBase, onSave }) => {
     el.style.height = `${Math.max(50, scrollHeight)}px`;
   };
 
+  const handleSave = async () => {
+    setSavingBase(true);
+    try {
+      await onSave(base);
+    } finally {
+      setSavingBase(false);
+    }
+  };
+
   useEffect(() => {
     resizeTextarea(descripcionBaseRef);
     resizeTextarea(descripcionAisRxRef);
@@ -36,7 +54,10 @@ const BaseInfoCard = ({ base, setBase, onSave }) => {
   const status = base.activa || base.estado || 'Activa';
 
   return (
-    <div className="base-info-card base-details-card">
+    <fieldset
+      className="base-info-card base-details-card"
+      disabled={isSavingChanges || savingBase}
+    >
       <div className="base-details-header">
         <div>
           <span className="base-details-eyebrow">Información general</span>
@@ -130,12 +151,12 @@ const BaseInfoCard = ({ base, setBase, onSave }) => {
         <button
           type="button"
           className="btn btn-success"
-          onClick={() => onSave(base)}
+          onClick={handleSave}
         >
           Guardar cambios
         </button>
       </div>
-    </div>
+    </fieldset>
   );
 };
 
@@ -152,7 +173,9 @@ BaseInfoCard.propTypes = {
     descripcion_ais_tx: PropTypes.string
   }).isRequired,
   setBase: PropTypes.func.isRequired,
-  onSave: PropTypes.func.isRequired
+  onSave: PropTypes.func.isRequired,
+  onDirtyChange: PropTypes.func.isRequired,
+  isSavingChanges: PropTypes.bool
 };
 
 export default BaseInfoCard;
