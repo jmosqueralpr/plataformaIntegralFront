@@ -539,8 +539,11 @@ const BaseAIS = () => {
 
       {/* HISTORIAL DE EVENTOS */}
       <div className="events-panel">
-        <div className="base-info-header">
+        <div className="base-info-header events-header">
           <h3>Historial de eventos</h3>
+          <button type="button" className="btn btn-success" onClick={openCreateEventModal}>
+            Nuevo evento
+          </button>
         </div>
 
         {events.length === 0 ? (
@@ -633,45 +636,55 @@ const BaseAIS = () => {
             </h2>
 
             <div className="event-form-grid">
-              <input
-                className="modal-text-box"
-                type="date"
-                value={eventForm.fecha_evento}
-                onChange={(e) => handleEventFormChange('fecha_evento', e.target.value)}
-                placeholder="Fecha del evento"
-              />
+              <label className="event-form-field">
+                <span>Inicio</span>
+                <input
+                  className="modal-text-box"
+                  type="date"
+                  value={eventForm.fecha_evento}
+                  onChange={(e) => handleEventFormChange('fecha_evento', e.target.value)}
+                />
+              </label>
 
-              <input
-                className="modal-text-box"
-                type="date"
-                value={eventForm.fecha_resolucion}
-                onChange={(e) => handleEventFormChange('fecha_resolucion', e.target.value)}
-                placeholder="Fecha de resolución"
-              />
+              <label className="event-form-field">
+                <span>Fin</span>
+                <input
+                  className="modal-text-box"
+                  type="date"
+                  value={eventForm.fecha_resolucion}
+                  onChange={(e) => handleEventFormChange('fecha_resolucion', e.target.value)}
+                />
+              </label>
 
-              <input
-                className="modal-text-box full-width"
-                type="text"
-                value={eventForm.titulo_evento}
-                onChange={(e) => handleEventFormChange('titulo_evento', e.target.value)}
-                placeholder="Título del evento"
-              />
+              <label className="event-form-field full-width">
+                <span>Título</span>
+                <input
+                  className="modal-text-box"
+                  type="text"
+                  value={eventForm.titulo_evento}
+                  onChange={(e) => handleEventFormChange('titulo_evento', e.target.value)}
+                />
+              </label>
 
-              <textarea
-                className="modal-text-box full-width"
-                rows={4}
-                value={eventForm.descripcion_evento}
-                onChange={(e) => handleEventFormChange('descripcion_evento', e.target.value)}
-                placeholder="Descripción del evento"
-              />
+              <label className="event-form-field full-width">
+                <span>Descripción del evento</span>
+                <textarea
+                  className="modal-text-box"
+                  rows={4}
+                  value={eventForm.descripcion_evento}
+                  onChange={(e) => handleEventFormChange('descripcion_evento', e.target.value)}
+                />
+              </label>
 
-              <textarea
-                className="modal-text-box full-width"
-                rows={4}
-                value={eventForm.resolucion_evento}
-                onChange={(e) => handleEventFormChange('resolucion_evento', e.target.value)}
-                placeholder="Resolución / seguimiento"
-              />
+              <label className="event-form-field full-width">
+                <span>Resolución / seguimiento</span>
+                <textarea
+                  className="modal-text-box"
+                  rows={4}
+                  value={eventForm.resolucion_evento}
+                  onChange={(e) => handleEventFormChange('resolucion_evento', e.target.value)}
+                />
+              </label>
             </div>
 
             <button type="button" className="btn btn-success event-submit-btn" onClick={createOrUpdateEvent}>
