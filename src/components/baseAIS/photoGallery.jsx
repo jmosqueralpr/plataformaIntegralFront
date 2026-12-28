@@ -10,6 +10,7 @@ const REQUIRED_PHOTO_CATEGORIES = [
   { key: 'receiver', label: 'Receptor' },
   { key: 'transmitter_antenna', label: 'Antena del transmisor' },
   { key: 'receiver_antenna', label: 'Antena del receptor' },
+  { key: 'meteo', label: 'Meteo' },
   { key: 'base', label: 'Base' }
 ];
 
@@ -214,7 +215,7 @@ const PhotoGallery = ({ baseId }) => {
         <div>
           <span className="base-photo-gallery-eyebrow">Registro visual</span>
           <h3>Galería de fotos</h3>
-          <p>Fotos de los equipos, antenas y la base. Seleccioná una miniatura para verla ampliada. JPG, PNG o WebP; hasta 10 MB por foto.</p>
+          <p>Fotos de los equipos, antenas, estación Meteo y la base. Seleccioná una miniatura para verla ampliada. JPG, PNG o WebP; hasta 10 MB por foto.</p>
         </div>
       </div>
 
