@@ -1056,6 +1056,10 @@
    - Responsive breakpoints consistentes: 768px, 600px
    - Todos valores hardcoded -> var(--token)
 
+   v1.1.0 (2026-12-28) - Ajustes visuales de legibilidad y espaciado
+   - Tipografía y campos más legibles en la vista de detalle
+   - Mejor distribución responsive para datos de campaña y eventos
+
    PRÓXIMOS:
    [ ] Eliminar estilos duplicados y usar clases compuestas en JSX
    [ ] Unificar .base-details-card con .card
@@ -1067,3 +1071,227 @@
    - Usar var(--token) SIEMPRE
    - Actualizar versionado al modificar
    ======================================================================== */
+
+/* Ajustes de legibilidad y ritmo visual para la vista de detalle */
+.base-container {
+  line-height: var(--leading-relaxed);
+}
+
+.base-header {
+  margin-bottom: var(--space-5);
+  padding: var(--space-4) var(--space-5);
+}
+
+.base-header .search-title {
+  font-size: var(--text-3xl);
+  line-height: var(--leading-tight);
+}
+
+.base-details-card,
+.campaign-card {
+  padding: var(--space-6);
+  margin-bottom: var(--space-6);
+}
+
+.base-details-header h3,
+.campaign-card .campaign-title-wrap h3 {
+  font-size: var(--text-2xl);
+}
+
+.base-details-eyebrow,
+.campaign-eyebrow {
+  font-size: var(--text-sm);
+}
+
+.base-details-section {
+  padding: var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+.section-title {
+  font-size: var(--text-sm);
+  margin-bottom: var(--space-4);
+}
+
+.base-info-grid {
+  gap: var(--space-5);
+}
+
+.base-info-grid .field {
+  gap: var(--space-2);
+}
+
+.base-info-grid label {
+  font-size: var(--text-sm);
+}
+
+.base-info-grid input,
+.base-info-grid textarea {
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-md);
+}
+
+.base-info-grid textarea {
+  min-height: calc(var(--space-12) + var(--space-5));
+  font-family: var(--font-sans);
+  line-height: var(--leading-relaxed);
+}
+
+.campaign-header-row {
+  margin-bottom: var(--space-5);
+}
+
+.campaign-panel {
+  padding: var(--space-5);
+}
+
+.campaign-panel label,
+.a-enviar-panel .campaign-panel-header label {
+  font-size: var(--text-md);
+}
+
+.campaign-panel textarea {
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+}
+
+.a-enviar-list {
+  gap: var(--space-3);
+}
+
+.a-enviar-item {
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+
+.a-enviar-nombre,
+.a-enviar-cantidad,
+.a-enviar-add-nombre,
+.a-enviar-add-cantidad {
+  min-height: var(--space-10);
+  font-size: var(--text-md);
+}
+
+.a-enviar-cantidad,
+.a-enviar-add-cantidad {
+  width: calc(var(--space-20) + var(--space-4));
+}
+
+.a-enviar-empty {
+  font-size: var(--text-md);
+}
+
+.campaign-shipment-fields {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5);
+}
+
+.campaign-shipment-field:nth-child(3) {
+  grid-column: auto;
+}
+
+.campaign-shipment-field input,
+.campaign-status-select {
+  min-height: var(--space-12);
+  font-size: var(--text-md);
+}
+
+.base-info-actions {
+  margin-top: var(--space-5);
+}
+
+.events-panel {
+  padding: var(--space-6);
+  margin-top: var(--space-6);
+}
+
+.events-list {
+  gap: var(--space-4);
+}
+
+.event-item {
+  padding: var(--space-4) var(--space-5);
+}
+
+.event-date,
+.event-description,
+.event-resolution,
+.event-resolution-date {
+  font-size: var(--text-md);
+}
+
+.event-resolution,
+.event-resolution-date {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+}
+
+.event-form-grid {
+  gap: var(--space-4);
+}
+
+@media (max-width: 1000px) {
+  .campaign-shipment-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .campaign-shipment-field:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 768px) {
+  .base-container {
+    padding: var(--space-5) var(--space-4) var(--space-6);
+  }
+
+  .base-details-card,
+  .campaign-card {
+    padding: var(--space-5);
+  }
+
+  .campaign-shipment-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .campaign-shipment-field:nth-child(3) {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 600px) {
+  .base-container {
+    padding: var(--space-4) var(--space-3) var(--space-5);
+  }
+
+  .base-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+
+  .base-header .search-title {
+    font-size: var(--text-2xl);
+  }
+
+  .base-details-card,
+  .campaign-card,
+  .events-panel {
+    padding: var(--space-4);
+  }
+
+  .base-details-section {
+    padding: var(--space-4);
+  }
+
+  .base-info-grid,
+  .event-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .base-info-grid .field.full,
+  .event-form-grid .full-width {
+    grid-column: auto;
+  }
+}
