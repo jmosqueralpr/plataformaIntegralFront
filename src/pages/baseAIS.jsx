@@ -391,6 +391,12 @@ const BaseAIS = () => {
       }
     };
 
+    const handleRemitosChange = (updatedCampaign) => {
+      setCampaigns((previous) => previous.map((item) => (
+        item._id === updatedCampaign._id ? updatedCampaign : item
+      )));
+    };
+
       /* Agregar campaña */
 
     const confirmAddCampaign = async () => {
@@ -530,6 +536,7 @@ const BaseAIS = () => {
         onSave={handleSaveCampaign}
         onAdd={handleAddCampaign}
         onDelete={confirmDeleteCampaign}
+        onRemitosChange={handleRemitosChange}
         newYear={newYear}
         setNewYear={setNewYear}
       />

@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
+import { FiTrash2 } from 'react-icons/fi';
+import config from '../../config';
 import { confirmAction, notify } from '../../utils/swal';
 import { formatCampaignYearLabel, getCurrentCampaignStartYear } from '../../utils/campaignPeriod';
 
@@ -42,8 +44,18 @@ const normalizeAEnviar = (val) => {
   return [];
 };
 
-const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYear }) => {
+const CampaignSummary = ({
+  campaigns,
+  onSave,
+  onAdd,
+  onDelete,
+  onRemitosChange,
+  newYear,
+  setNewYear
+}) => {
   const [campaign, setCampaign] = useState(null);
+  const [uploadingRemitoType, setUploadingRemitoType] = useState('');
+  const [deletingRemitoId, setDeletingRemitoId] = useState('');
   const [aEnviarItems, setAEnviarItems] = useState([]);
   const [deliveredItems, setDeliveredItems] = useState([]);
   const [newItemNombre, setNewItemNombre] = useState('');
@@ -52,6 +64,8 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
   const [newDeliveredCantidad, setNewDeliveredCantidad] = useState(1);
   const isInitialLoad = useRef(true);
   const prevCampaignsLength = useRef(0);
+  const deliveryRemitosInput = useRef(null);
+  const receiptRemitosInput = useRef(null);
 
   useEffect(() => {
     const sorted = [...(campaigns || [])].sort((a, b) => b.anio - a.anio);
@@ -233,6 +247,108 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
 
   const handleSave = () => {
     if (onSave) onSave(buildPayload());
+  };
+
+  const handleRemitoUpload = async (event, type) => {
+    const input = event.currentTarget;
+    const files = Array.from(input.files || []);
+    if (!files.length || !campaign?._id) return;
+
+    setUploadingRemitoType(type);
+    try {
+      const body = new FormData();
+      files.forEach((file) => body.append('remitos', file));
+      const response = await fetch(
+        `${config.baseURL}/api/base-anual/${campaign._id}/remitos/${type}`,
+        {
+          method: 'POST',
+          credentials: 'include',
+          body
+        }
+      );
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(result.message || 'No se pudieron subir los remitos.');
+      }
+
+      setCampaign((previous) => ({
+        ...previous,
+        remitos_entrega: result.remitos_entrega || [],
+        remitos_recepcion: result.remitos_recepcion || []
+      }));
+      onRemitosChange(result);
+      notify('success', `${files.length === 1 ? 'Remito subido' : 'Remitos subidos'} correctamente`);
+    } catch (error) {
+      console.error(error);
+      notify('error', error.message || 'No se pudieron subir los remitos.');
+    } finally {
+      setUploadingRemitoType('');
+      input.value = '';
+    }
+  };
+
+  const downloadRemito = async (type, remito) => {
+    try {
+      const response = await fetch(
+        `${config.baseURL}/api/base-anual/${campaign._id}/remitos/${type}/${remito._id}`,
+        { credentials: 'include' }
+      );
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.message || 'No se pudo descargar el remito.');
+      }
+
+      const fileUrl = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = fileUrl;
+      link.download = remito.filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
+    } catch (error) {
+      console.error(error);
+      notify('error', error.message || 'No se pudo descargar el remito.');
+    }
+  };
+
+  const deleteRemito = async (type, remito) => {
+    const confirmed = await confirmAction(`¿Eliminar el remito ${remito.filename}?`, {
+      text: 'Esta acción no se puede deshacer.'
+    });
+    if (!confirmed) return;
+
+    setDeletingRemitoId(remito._id);
+    try {
+      const response = await fetch(
+        `${config.baseURL}/api/base-anual/${campaign._id}/remitos/${type}/${remito._id}`,
+        {
+          method: 'DELETE',
+          credentials: 'include'
+        }
+      );
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(result.message || 'No se pudo eliminar el remito.');
+      }
+
+      setCampaign((previous) => ({
+        ...previous,
+        remitos_entrega: result.campaign.remitos_entrega || [],
+        remitos_recepcion: result.campaign.remitos_recepcion || []
+      }));
+      onRemitosChange(result.campaign);
+      if (result.cleanupWarning) {
+        notify('warning', result.cleanupWarning);
+      } else {
+        notify('success', 'Remito eliminado');
+      }
+    } catch (error) {
+      console.error(error);
+      notify('error', error.message || 'No se pudo eliminar el remito.');
+    } finally {
+      setDeletingRemitoId('');
+    }
   };
 
   const campaignStatus = getCampaignStatus(campaign);
@@ -462,6 +578,72 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
             />
           </div>
         </div>
+        <div className="campaign-remitos-grid">
+          {[
+            {
+              type: 'entrega',
+              title: 'Remitos de entrega',
+              inputRef: deliveryRemitosInput,
+              documents: campaign.remitos_entrega || []
+            },
+            {
+              type: 'recepcion',
+              title: 'Remitos de recepción',
+              inputRef: receiptRemitosInput,
+              documents: campaign.remitos_recepcion || []
+            }
+          ].map(({ type, title, inputRef, documents }) => (
+            <section className="campaign-remitos-section" key={type} aria-label={title}>
+              <h4>{title}</h4>
+              <input
+                ref={inputRef}
+                type="file"
+                accept="application/pdf,.pdf"
+                multiple
+                className="campaign-remitos-input"
+                onChange={(event) => handleRemitoUpload(event, type)}
+                aria-label={`Seleccionar PDF para ${title.toLowerCase()}`}
+              />
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => inputRef.current?.click()}
+                disabled={Boolean(uploadingRemitoType || deletingRemitoId)}
+              >
+                {uploadingRemitoType === type ? 'Subiendo…' : 'Agregar PDF'}
+              </button>
+              {documents.length > 0 ? (
+                <ul className="campaign-remitos-list">
+                  {documents.map((remito) => (
+                    <li key={remito._id}>
+                      <div className="campaign-remito-row">
+                        <button
+                          type="button"
+                          className="campaign-remito-link"
+                          onClick={() => downloadRemito(type, remito)}
+                        >
+                          {remito.filename}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-icon campaign-remito-delete"
+                          onClick={() => deleteRemito(type, remito)}
+                          disabled={Boolean(deletingRemitoId)}
+                          aria-label={`Eliminar remito ${remito.filename}`}
+                          title="Eliminar remito"
+                        >
+                          <FiTrash2 aria-hidden="true" size={14} />
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="campaign-remitos-empty">Todavía no hay remitos cargados.</p>
+              )}
+            </section>
+          ))}
+        </div>
       </div>
 
       <div className="base-info-actions campaign-actions">
@@ -494,7 +676,7 @@ const CampaignSummary = ({ campaigns, onSave, onAdd, onDelete, newYear, setNewYe
                     <p style="margin-bottom: 8px;"><strong>¿Eliminar campaña ${formatCampaignYearLabel(campaign.anio)}?</strong></p>
                     <p style="font-size: 13px; opacity: 0.85; margin-bottom: 12px;">
                       ⚠️ Se perderán <strong>todos los datos</strong> de esta campaña:
-                      tareas, elementos planificados y recibidos, estado y datos del envío y recepción.
+                      tareas, elementos, remitos y datos del envío y recepción.
                     </p>
                     <p style="font-size: 12px; opacity: 0.7;">
                       Esta acción <strong>no se puede deshacer</strong>.
@@ -550,7 +732,8 @@ CampaignSummary.propTypes = {
   onAdd: PropTypes.func,
   onDelete: PropTypes.func,
   newYear: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
-  setNewYear: PropTypes.func.isRequired
+  setNewYear: PropTypes.func.isRequired,
+  onRemitosChange: PropTypes.func.isRequired
 };
 
 export default CampaignSummary;
