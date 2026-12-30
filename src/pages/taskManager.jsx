@@ -617,25 +617,6 @@ const TaskManager = () => {
         </button>
       </header>
 
-      <section className="task-summary-grid">
-        <div className="summary-card summary-card-primary">
-          <span>Total</span>
-          <strong>{results.length}</strong>
-        </div>
-        <div className="summary-card">
-          <span>Mis tareas</span>
-          <strong>{myTasks.length}</strong>
-        </div>
-        <div className="summary-card">
-          <span>Asignadas</span>
-          <strong>{assignedTasks.length}</strong>
-        </div>
-        <div className="summary-card">
-          <span>Urgentes</span>
-          <strong>{results.filter((task) => task.importance === 'Urgente').length}</strong>
-        </div>
-      </section>
-
       <div className="task-toolbar">
         <div className="task-search-wrap">
           <span className="task-search-icon">⌕</span>

@@ -512,18 +512,6 @@ const DashboardBaseAIS = () => {
     });
   }, [bases, searchTerm, typeFilter]);
 
-  const { totalBases, totalPermanentes, totalTemporales } = useMemo(() => {
-    let permanentes = 0;
-    for (const base of bases) {
-      if (base.tipo_base?.toLowerCase() === 'permanente') permanentes += 1;
-    }
-    return {
-      totalBases: bases.length,
-      totalPermanentes: permanentes,
-      totalTemporales: bases.length - permanentes,
-    };
-  }, [bases]);
-
   return (
     <div className="ais-dashboard-container">
       <div className="ais-dashboard-header">
@@ -548,24 +536,6 @@ const DashboardBaseAIS = () => {
           >
             + Nueva Base
           </button>
-        </div>
-      </div>
-
-      <div className="ais-dashboard-summary">
-        <div className="ais-summary-card">
-          <span className="ais-summary-label">Total</span>
-          <strong>{totalBases}</strong>
-          <small>bases registradas</small>
-        </div>
-        <div className="ais-summary-card permanent">
-          <span className="ais-summary-label">Permanentes</span>
-          <strong>{totalPermanentes}</strong>
-          <small>operativas fijas</small>
-        </div>
-        <div className="ais-summary-card temporary">
-          <span className="ais-summary-label">Temporales</span>
-          <strong>{totalTemporales}</strong>
-          <small>de uso puntual</small>
         </div>
       </div>
 

@@ -126,13 +126,6 @@ const ExpirationTracker = () => {
     return 'activa';
   };
 
-  const summary = {
-    total: items.length,
-    proximas: items.filter((item) => getStatus(item) === 'proxima').length,
-    vencidas: items.filter((item) => getStatus(item) === 'vencida').length,
-    activas: items.filter((item) => getStatus(item) === 'activa').length,
-  };
-
   const filteredItems = [...items]
     .filter((item) => {
       const hayTermino = !searchTerm || `${item.title || ''} ${item.description || ''}`.toLowerCase().includes(searchTerm.toLowerCase());
@@ -492,25 +485,6 @@ const getRowColor = (item) => {
         <button className="btn btn-elevated btn-elevated-primary btn-lg" onClick={() => openModal()}>
           + Nuevo vencimiento
         </button>
-      </div>
-
-      <div className="expiration-summary">
-        <div className="summary-card primary">
-          <span>Total</span>
-          <strong>{summary.total}</strong>
-        </div>
-        <div className="summary-card warning">
-          <span>Próximos</span>
-          <strong>{summary.proximas}</strong>
-        </div>
-        <div className="summary-card danger">
-          <span>Vencidas</span>
-          <strong>{summary.vencidas}</strong>
-        </div>
-        <div className="summary-card success">
-          <span>Activas</span>
-          <strong>{summary.activas}</strong>
-        </div>
       </div>
 
       <div className="expiration-toolbar">
