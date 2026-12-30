@@ -1,4 +1,4 @@
-import { useState, useEffect, useContext, useRef } from 'react';
+import { useState, useEffect, useContext, useRef, useMemo, useCallback } from 'react';
 import TaskCard from '../components/TaskCard';
 import '../styles/taskManager.css';
 import AuthContext from '../context/authContext';
@@ -49,6 +49,13 @@ const TaskManager = () => {
   const [statusFilter, setStatusFilter] = useState('Todos');
   const [priorityFilter, setPriorityFilter] = useState('Todas');
   const [showCompleted, setShowCompleted] = useState(false);
+  const [page, setPage] = useState(1);
+  const pageRef = useRef(page);
+  pageRef.current = page;
+  const pageSize = 20;
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const debounceTimerRef = useRef(null);
   const [photoUrls, setPhotoUrls] = useState({});
   const [pendingPhotos, setPendingPhotos] = useState([]);
   const [pendingPhotoUrls, setPendingPhotoUrls] = useState([]);
@@ -91,11 +98,20 @@ const TaskManager = () => {
     }
   };
 
-  const handleSearch = async () => {
+  const handleSearch = useCallback(async () => {
     setLoading(true);
 
     try {
-      const response = await fetch(`${config.baseURL}/api/tasks`, {
+      const params = new URLSearchParams({
+        page: String(pageRef.current),
+        limit: String(pageSize),
+        ...(searchQuery && { search: searchQuery }),
+        ...(statusFilter !== 'Todos' && { status: statusFilter }),
+        ...(priorityFilter !== 'Todas' && { priority: priorityFilter }),
+        ...(showCompleted !== undefined && { showCompleted: String(showCompleted) }),
+      });
+
+      const response = await fetch(`${config.baseURL}/api/tasks?${params.toString()}`, {
         method: 'GET',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -106,14 +122,16 @@ const TaskManager = () => {
       }
 
       const data = await response.json();
-      setResults(data || []);
+      setResults(data.tasks || []);
+      setTotal(data.total || 0);
+      setTotalPages(data.totalPages || 0);
     } catch (error) {
       notify('error', 'No se pudieron cargar las tareas');
       console.error('Error al buscar tareas:', error);
     } finally {
       setLoading(false);
     }
-  };
+  }, [pageSize, searchQuery, statusFilter, priorityFilter, showCompleted]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -122,7 +140,25 @@ const TaskManager = () => {
     };
 
     fetchData();
-  }, [authUser]);
+  }, [authUser, handleSearch]);
+
+  useEffect(() => {
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    const timer = setTimeout(() => {
+      setPage(1);
+      handleSearch();
+    }, 300);
+    debounceTimerRef.current = timer;
+    return () => clearTimeout(timer);
+  }, [searchQuery, handleSearch]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [statusFilter, priorityFilter, showCompleted]);
+
+  useEffect(() => {
+    handleSearch();
+  }, [page, handleSearch]);
 
   useEffect(() => {
     document.body.classList.toggle('modal-open', Boolean(selectedTask));
@@ -189,7 +225,7 @@ const TaskManager = () => {
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [selectedPhoto]);
 
-  const getTaskDueValue = (task) => {
+  const getTaskDueValue = useCallback((task) => {
     if (!task?.notifyAssignedDate) return Number.MAX_SAFE_INTEGER;
 
     const dueDate = new Date(`${task.notifyAssignedDate}T00:00:00`);
@@ -197,10 +233,10 @@ const TaskManager = () => {
     today.setHours(0, 0, 0, 0);
 
     return dueDate.getTime() - today.getTime();
-  };
+  }, []);
 
-  const sortTasks = (taskList) =>
-    [...taskList].sort((a, b) => {
+  const sortTasks = useCallback((taskList) => {
+    return [...taskList].sort((a, b) => {
       const aPriority = priorityRank[a.importance] || 0;
       const bPriority = priorityRank[b.importance] || 0;
 
@@ -210,36 +246,15 @@ const TaskManager = () => {
 
       return getTaskDueValue(a) - getTaskDueValue(b);
     });
+  }, [getTaskDueValue]);
 
-  const filterTasks = (taskList) => {
-    const normalizedQuery = searchQuery.trim().toLowerCase();
+  const myTasks = useMemo(() => sortTasks(
+    results.filter((task) => String(task.creator) === String(authUser))
+  ), [results, authUser, sortTasks]);
 
-    return taskList.filter((task) => {
-      const matchesQuery =
-        normalizedQuery.length === 0 ||
-        [task.title, task.description, task.status, task.importance, ...(task.assignedTo || [])]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase()
-          .includes(normalizedQuery);
-
-      const matchesStatus =
-        statusFilter === 'Todos' || task.status === statusFilter;
-
-      const matchesPriority =
-        priorityFilter === 'Todas' || task.importance === priorityFilter;
-
-      return matchesQuery && matchesStatus && matchesPriority;
-    });
-  };
-
-  const myTasks = sortTasks(filterTasks(
-    results.filter((task) => String(task.creator) === String(authUser) && (showCompleted ? task.status === 'Finalizada' : task.status !== 'Finalizada'))
-  ));
-
-  const assignedTasks = sortTasks(filterTasks(
-    results.filter((task) => String(task.creator) !== String(authUser) && (showCompleted ? task.status === 'Finalizada' : task.status !== 'Finalizada'))
-  ));
+  const assignedTasks = useMemo(() => sortTasks(
+    results.filter((task) => String(task.creator) !== String(authUser))
+  ), [results, authUser, sortTasks]);
 
   const isNewTask =
     selectedTask &&
@@ -671,6 +686,28 @@ const TaskManager = () => {
             onClick={() => setShowCompleted(!showCompleted)}
           >
             {showCompleted ? 'Ocultar finalizadas' : 'Ver finalizadas'}
+          </button>
+        </div>
+
+        <div className="task-pagination">
+          <span className="task-pagination-info">
+            Mostrando {total > 0 ? ((page - 1) * pageSize + 1) : 0}-{Math.min(page * pageSize, total)} de {total}
+          </span>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={page === 1 || loading}
+            onClick={() => setPage(page - 1)}
+          >
+            Anterior
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={page === totalPages || loading}
+            onClick={() => setPage(page + 1)}
+          >
+            Siguiente
           </button>
         </div>
       </div>
