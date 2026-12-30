@@ -48,6 +48,7 @@ const TaskManager = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('Todos');
   const [priorityFilter, setPriorityFilter] = useState('Todas');
+  const [showCompleted, setShowCompleted] = useState(false);
   const [photoUrls, setPhotoUrls] = useState({});
   const [pendingPhotos, setPendingPhotos] = useState([]);
   const [pendingPhotoUrls, setPendingPhotoUrls] = useState([]);
@@ -233,11 +234,11 @@ const TaskManager = () => {
   };
 
   const myTasks = sortTasks(filterTasks(
-    results.filter((task) => String(task.creator) === String(authUser))
+    results.filter((task) => String(task.creator) === String(authUser) && (showCompleted ? task.status === 'Finalizada' : task.status !== 'Finalizada'))
   ));
 
   const assignedTasks = sortTasks(filterTasks(
-    results.filter((task) => String(task.creator) !== String(authUser))
+    results.filter((task) => String(task.creator) !== String(authUser) && (showCompleted ? task.status === 'Finalizada' : task.status !== 'Finalizada'))
   ));
 
   const isNewTask =
@@ -663,6 +664,13 @@ const TaskManager = () => {
             }}
           >
             Limpiar
+          </button>
+          <button
+            type="button"
+            className={`btn btn-secondary btn-sm ${showCompleted ? 'btn-elevated-primary' : ''}`}
+            onClick={() => setShowCompleted(!showCompleted)}
+          >
+            {showCompleted ? 'Ocultar finalizadas' : 'Ver finalizadas'}
           </button>
         </div>
       </div>
